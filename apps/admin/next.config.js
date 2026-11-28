@@ -9,7 +9,10 @@ const { execFileSync } = require('child_process');
 // scripts/version.mjs). Le commit Git du build l'accompagne, suffixé de
 // « -modifié » si le build a été fait avec des modifications non commitées :
 // il ne correspond alors à aucun commit et ne doit pas être pris pour une
-// version publiée.
+// version publiée. next-env.d.ts n'en fait pas partie : Next le régénère
+// lui-même (variante « dev » ou « build ») à chaque lancement, sans effet sur
+// ce qui est construit.
+const IGNORES_MODIFIE = [':(top,exclude)apps/admin/next-env.d.ts'];
 function versionDuBuild() {
   const racine = path.join(__dirname, '..', '..');
   let version = '0.0.0';
@@ -18,7 +21,7 @@ function versionDuBuild() {
   try {
     const git = (args) => execFileSync('git', args, { cwd: racine, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
     commit = git(['rev-parse', '--short', 'HEAD']);
-    if (git(['status', '--porcelain']) !== '') commit += '-modifié';
+    if (git(['status', '--porcelain', '--', '.', ...IGNORES_MODIFIE]) !== '') commit += '-modifié';
   } catch { /* pas de git disponible : version seule */ }
   return { version, commit };
 }
