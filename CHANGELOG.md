@@ -12,9 +12,25 @@ Rubriques possibles dans chaque version : *Ajouté*, *Modifié*, *Corrigé*, *S�
 
 ## [À venir]
 
+## [2.15.2]
+
+L'application elle-même est inchangée par rapport à la 2.15.1 ; cette version
+apporte la façon de l'installer et de la mettre à jour sur le serveur de la mairie.
+
+### Ajouté
+
+- **Livraison par zip, installée par la DSI** : `scripts/preparer-livraison.sh` fabrique `livraisons/pole-jeunesse-<version>.zip` (application déjà construite, `installer.sh`, notice `LISEZ-MOI.txt`, empreintes `SHA256SUMS`) et affiche l'empreinte du zip, à transmettre à part. Sur le serveur, `sudo bash installer.sh --simulation` contrôle sans rien modifier ; `sudo bash installer.sh` installe ; `--retour-arriere` revient à la version précédente. Aucun accès à GitHub ni à Internet n'est nécessaire pour installer. Guide de migration, section 10.
+- **Sauvegarde de la base juste avant chaque installation** (`/opt/backups/pj-db/avant-livraison-<version>-<date>.dump`, vérifiée, 10 conservées), par `installer.sh` comme par `deploy.sh`.
+- **Migrations suivies en base** (table `pj_migrations`) : chaque fichier `apps/admin/migrations/AAAA-MM-JJ-nom.sql` est appliqué une seule fois, dans l'ordre, en transaction ; une migration déjà livrée puis modifiée est refusée. Les saisies existantes sont conservées (ajouts seulement).
+
 ### Modifié
 
+- `deploy.sh` : étapes exécutées sur le serveur regroupées dans `scripts/serveur/` et construction dans `scripts/construire.sh`, communes avec `installer.sh` (contenu inchangé).
 - Guide de migration : tout ce qui est destiné à l'administrateur (alertes du monitoring et du serveur, « mot de passe oublié ») part vers `x.gerinette@ville-nogentsurmarne.fr` ; changement de l'adresse de la fiche administrateur après la copie de la base, et vérifications correspondantes.
+
+### Corrigé
+
+- `next-env.d.ts`, que Next réécrit à chaque lancement, ne fait plus annoncer « <commit>-modifié » au build (l'installation aurait refusé la version) ni bloquer la préparation d'une livraison ; `deploy.sh` ne l'affiche plus à tort.
 
 ## [2.15.1]
 
