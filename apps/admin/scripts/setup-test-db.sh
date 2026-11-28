@@ -55,6 +55,14 @@ createdb "${DB_NAME}"
 echo "🏗  Application du schéma (init-db.sql)…"
 psql -q -v ON_ERROR_STOP=1 -d "${DB_NAME}" -f "$SCRIPT_DIR/init-db.sql"
 
+# Migrations livrées après init-db.sql (apps/admin/migrations/, dans l'ordre) :
+# la base de test a ainsi le même schéma qu'un serveur à jour.
+for migration in "$SCRIPT_DIR"/../migrations/*.sql; do
+  [ -e "$migration" ] || continue
+  echo "   + $(basename "$migration")"
+  psql -q -v ON_ERROR_STOP=1 -d "${DB_NAME}" -f "$migration"
+done
+
 TABLES=$(psql -Atq -d "${DB_NAME}" -c \
   "SELECT count(*) FROM information_schema.tables WHERE table_schema='public';")
 

@@ -15,7 +15,9 @@ const COULEUR = 'var(--color-admin, #6B1A6E)';
  * droits (les administrateurs ne sont pas listés avec l'équipe d'animation).
  */
 const ADMINISTRATEURS: EntreeMenu = { id: 'administrateurs', href: '/admin/administrateurs', label: 'Administrateurs' };
-const TOUTES = [...FAMILLES_ADMIN.flatMap(f => f.entrees), ...ADMINISTRATION, ADMINISTRATEURS];
+/** Clôture annuelle et archives : même réserve que les Administrateurs. */
+const ANNEES_SCOLAIRES: EntreeMenu = { id: 'annees-scolaires', href: '/admin/annees-scolaires', label: 'Années scolaires' };
+const TOUTES = [...FAMILLES_ADMIN.flatMap(f => f.entrees), ...ADMINISTRATION, ADMINISTRATEURS, ANNEES_SCOLAIRES];
 
 /** Les entrées ouvertes au compte. */
 const autorisees = (entrees: EntreeMenu[], ouvertes: Set<string>) =>
@@ -38,7 +40,7 @@ interface Props {
  */
 export default function AdminSidebar({ nomPlateforme, sousTitre, logo, navPrefs, utilisateur, rubriques, gereDroits }: Props) {
   const ouvertes = new Set(rubriques);
-  const administration = [...(gereDroits ? [ADMINISTRATEURS] : []), ...autorisees(ADMINISTRATION, ouvertes)];
+  const administration = [...(gereDroits ? [ADMINISTRATEURS, ANNEES_SCOLAIRES] : []), ...autorisees(ADMINISTRATION, ouvertes)];
   const pathname = usePathname();
   const router = useRouter();
 
