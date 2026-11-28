@@ -12,10 +12,13 @@ Rubriques possibles dans chaque version : *Ajouté*, *Modifié*, *Corrigé*, *S�
 
 ## [À venir]
 
+## [2.16.0]
+
+Première version prévue pour la mise en service à la mairie : clôture annuelle et archives, rappels, sauvegardes adaptées.
+
 ### Ajouté
 
 - **Consultation des années archivées** (Administration › Années scolaires › une année) : lecture seule, réservée au compte qui gère les droits. Synthèse de l'année, jeunes avec recherche par nom et prénom, fiche archivée complète (identité, autorisations, renseignements sanitaires, contacts, inscriptions, présences, pointages, sorties), activités, sorties, PIJ, projets, événements et actualités, réservations du véhicule. Les fiches AGORA, fiches santé et bons de commande archivés s'ouvrent avec la même protection que les pièces en service. Chaque consultation est inscrite au journal d'audit.
-
 - **Clôture de l'année scolaire** (Administration › Années scolaires, compte qui gère les droits) : à partir du 15 août, un rappel invite à clôturer l'année (1er septembre → 31 août). La clôture fait une sauvegarde complète de la base, puis, en une seule opération, copie dans l'archive de l'année et retire de l'application les fiches jeunes (contacts, fiche santé), inscriptions, présences, pointages, activités, sorties, PIJ (accueils, dossiers, missions, rendez-vous), projets et budgets, événements, actualités et réservations du véhicule. Ce qui est daté à partir du 1er septembre suivant (rentrée déjà préparée) reste en place. Confirmation par l'année retapée et le mot de passe. Les archives sont supprimées 5 ans après la fin de l'année (registre RGPD). Migration `2026-12-01-annees-scolaires.sql`.
 - Sauvegarde nocturne : copie facultative des archives vers un dossier sur un autre stockage fourni par la DSI (`SAUVEGARDE_COPIE_DIR` dans `/opt/pj-secrets.env`), vérifiée octet par octet, 30 jours gardés ; un échec de copie alerte sans défaire la sauvegarde locale. Le réglage est contrôlé à chaque installation.
 
@@ -23,6 +26,10 @@ Rubriques possibles dans chaque version : *Ajouté*, *Modifié*, *Corrigé*, *S�
 
 - Rappel de clôture de l'année scolaire : plus de bandeau permanent sur le tableau de bord, mais une notification ponctuelle (15 et 25 août, 1er et 15 septembre, puis le 1er du mois) tant que l'année n'est pas clôturée ; « Traité » l'écarte jusqu'à la date suivante. Visible du seul compte qui gère les droits, absente de l'historique des notifications envoyées.
 - Le contrôle quotidien de la copie vers un NAS n'est installé que si le serveur est configuré pour ce NAS (module rsync `[pj-backups]`) : il ne l'est donc pas sur le serveur de la mairie, où la copie hors serveur revient à la DSI.
+
+### Sécurité
+
+- Dépendances : otpauth 9.6.0 (double authentification) ; outils de test vitest 5.1.2 et @playwright/test 1.65.1.
 
 ## [2.15.2]
 
