@@ -26,9 +26,12 @@ COMMIT="$(git rev-parse --short HEAD)"
 NODE_MAJEUR="$(tr -d '[:space:]' < .nvmrc)"
 [[ "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "❌ VERSION invalide : ${VERSION}" >&2; exit 1; }
 
-if [ -n "$(git status --porcelain)" ]; then
+# next-env.d.ts est régénéré par Next à chaque « dev » ou « build » (même
+# règle que next.config.js, qui en tire le commit annoncé par l'application).
+PROPRE=(-- . ':(top,exclude)apps/admin/next-env.d.ts')
+if [ -n "$(git status --porcelain "${PROPRE[@]}")" ]; then
   echo "❌ Le dépôt contient des modifications non validées : valider (commit) avant de préparer une livraison." >&2
-  git status --short >&2
+  git status --short "${PROPRE[@]}" >&2
   exit 1
 fi
 BRANCHE="$(git rev-parse --abbrev-ref HEAD)"
