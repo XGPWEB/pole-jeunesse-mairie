@@ -19,6 +19,7 @@ Rubriques possibles dans chaque version : *Ajouté*, *Modifié*, *Corrigé*, *S�
 
 ### Modifié
 
+- Rappel de clôture de l'année scolaire : plus de bandeau permanent sur le tableau de bord, mais une notification ponctuelle (15 et 25 août, 1er et 15 septembre, puis le 1er du mois) tant que l'année n'est pas clôturée ; « Traité » l'écarte jusqu'à la date suivante. Visible du seul compte qui gère les droits, absente de l'historique des notifications envoyées.
 - Le contrôle quotidien de la copie vers un NAS n'est installé que si le serveur est configuré pour ce NAS (module rsync `[pj-backups]`) : il ne l'est donc pas sur le serveur de la mairie, où la copie hors serveur revient à la DSI.
 
 ## [2.15.2]

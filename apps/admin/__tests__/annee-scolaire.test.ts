@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   anneeScolaireDe, anneeACloturer, rappelCloture, lireAnnee, cloturePossible,
-  clotureEnRetard, finConservation,
+  clotureEnRetard, finConservation, datesRappel, etapeRappel,
 } from '@/lib/annee-scolaire';
 
 describe('année scolaire (1er septembre → 31 août)', () => {
@@ -43,5 +43,15 @@ describe('année scolaire (1er septembre → 31 août)', () => {
 
   it('archive conservée 5 ans après la fin de l\'année', () => {
     expect(finConservation(lireAnnee('2025-2026')!)).toBe('2031-08-31');
+  });
+
+  it('rappels ponctuels : 15 et 25 août, 1er et 15 septembre, puis le 1er du mois', () => {
+    const a = lireAnnee('2025-2026')!;
+    expect(datesRappel(a).slice(0, 6)).toEqual(['2026-08-15', '2026-08-25', '2026-09-01', '2026-09-15', '2026-10-01', '2026-11-01']);
+    expect(datesRappel(a).at(-1)).toBe('2027-07-01');
+    expect(etapeRappel('2026-08-14', a)).toBeNull();
+    expect(etapeRappel('2026-08-15', a)).toBe('2026-08-15');
+    expect(etapeRappel('2026-08-30', a)).toBe('2026-08-25');
+    expect(etapeRappel('2026-11-28', a)).toBe('2026-11-01');
   });
 });

@@ -28,7 +28,7 @@ interface AdminNotif {
   expediteurEspace?: string;
 }
 
-export default function AdminNotificationsPanel({ adminId }: { adminId: string }) {
+export default function AdminNotificationsPanel({ adminId, gereDroits = false }: { adminId: string; gereDroits?: boolean }) {
   const [notifs, setNotifs]           = useState<AdminNotif[]>([]);
   const [resetting, setResetting]     = useState<string | null>(null);
   const [dismissing, setDismissing]   = useState<string | null>(null);
@@ -50,12 +50,14 @@ export default function AdminNotificationsPanel({ adminId }: { adminId: string }
           if (n.type === 'reset-request')     return true;
           if (n.type === 'message-animateur') return true;
           if (n.type === 'modif-sortie')      return n.destAnimateurId === adminId;
+          // Rappel de clôture de l'année scolaire : au seul compte qui gère les droits.
+          if (n.type === 'cloture-annee')     return gereDroits;
           return false;
         });
         adminNotifs.sort((a, b) => new Date(b.envoyeAt).getTime() - new Date(a.envoyeAt).getTime());
         setNotifs(adminNotifs);
       });
-  }, [adminId]);
+  }, [adminId, gereDroits]);
 
   async function handleReset(notif: AdminNotif) {
     setResetting(notif.id);
@@ -148,6 +150,7 @@ export default function AdminNotificationsPanel({ adminId }: { adminId: string }
     'reset-request':     { icon: '🔑', border: 'border-l-amber-400',  bg: 'bg-amber-50',  iconBg: 'bg-amber-100',  iconColor: 'text-amber-700'  },
     'modif-sortie':      { icon: '✏️', border: 'border-l-blue-400',   bg: 'bg-blue-50',   iconBg: 'bg-blue-100',   iconColor: 'text-blue-700'   },
     'message-animateur': { icon: '💬', border: 'border-l-purple-400', bg: 'bg-purple-50', iconBg: 'bg-purple-100', iconColor: 'text-[#6B1A6E]'  },
+    'cloture-annee':     { icon: '📦', border: 'border-l-amber-500',  bg: 'bg-amber-50',  iconBg: 'bg-amber-100',  iconColor: 'text-amber-800'  },
   } as Record<string, { icon: string; border: string; bg: string; iconBg: string; iconColor: string }>;
 
   return (
@@ -252,6 +255,14 @@ export default function AdminNotificationsPanel({ adminId }: { adminId: string }
                           </button>
                         )}
                       </>
+                    )}
+                    {n.type === 'cloture-annee' && (
+                      <Link
+                        href="/admin/annees-scolaires"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg transition-colors"
+                      >
+                        📦 Préparer la clôture →
+                      </Link>
                     )}
                     {n.type === 'message-animateur' && (
                       <button
