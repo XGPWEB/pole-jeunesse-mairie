@@ -2,7 +2,9 @@
 # ─────────────────────────────────────────────────────────────────────────────
 #  Pôle Jeunesse — Fabrication du paquet de livraison remis à la DSI (sur le Mac)
 #
-#  Usage : bash scripts/preparer-livraison.sh
+#  Usage : bash scripts/preparer-livraison.sh [--remplacer]
+#          (--remplacer : refabriquer un paquet de même version déjà présent ;
+#           son empreinte change, celle déjà communiquée ne vaut plus)
 #
 #  Produit livraisons/pole-jeunesse-<version>.zip (dossier non versionné) :
 #    installer.sh, LISEZ-MOI.txt, VERSION, SHA256SUMS,
@@ -20,6 +22,8 @@ set -euo pipefail
 
 RACINE="$(cd "$(dirname "$0")/.." && pwd)"
 cd "${RACINE}"
+REMPLACER=0
+case "${1:-}" in "") ;; --remplacer) REMPLACER=1 ;; *) echo "Usage : bash scripts/preparer-livraison.sh [--remplacer]" >&2; exit 1 ;; esac
 
 VERSION="$(tr -d '[:space:]' < VERSION)"
 COMMIT="$(git rev-parse --short HEAD)"
@@ -46,6 +50,13 @@ git rev-parse -q --verify "refs/tags/v${VERSION}" >/dev/null \
 
 NOM="pole-jeunesse-${VERSION}"
 SORTIE="${RACINE}/livraisons"
+# Un paquet déjà fabriqué a pu être envoyé avec son empreinte : ne jamais
+# l'écraser par mégarde (une nouvelle fabrication change l'empreinte).
+if [ -f "${SORTIE}/${NOM}.zip" ] && [ "${REMPLACER}" -eq 0 ]; then
+  echo "❌ ${SORTIE}/${NOM}.zip existe déjà : il a peut-être été envoyé avec son empreinte." >&2
+  echo "   Pour le refabriquer quand même (nouvelle empreinte) : bash scripts/preparer-livraison.sh --remplacer" >&2
+  exit 1
+fi
 TRAVAIL="$(mktemp -d)"
 trap 'rm -rf "${TRAVAIL}"' EXIT
 P="${TRAVAIL}/${NOM}"
