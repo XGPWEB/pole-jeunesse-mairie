@@ -15,6 +15,11 @@ Rubriques possibles dans chaque version : *Ajouté*, *Modifié*, *Corrigé*, *S�
 ### Ajouté
 
 - **Clôture de l'année scolaire** (Administration › Années scolaires, compte qui gère les droits) : à partir du 15 août, un rappel invite à clôturer l'année (1er septembre → 31 août). La clôture fait une sauvegarde complète de la base, puis, en une seule opération, copie dans l'archive de l'année et retire de l'application les fiches jeunes (contacts, fiche santé), inscriptions, présences, pointages, activités, sorties, PIJ (accueils, dossiers, missions, rendez-vous), projets et budgets, événements, actualités et réservations du véhicule. Ce qui est daté à partir du 1er septembre suivant (rentrée déjà préparée) reste en place. Confirmation par l'année retapée et le mot de passe. Les archives sont supprimées 5 ans après la fin de l'année (registre RGPD). Migration `2026-12-01-annees-scolaires.sql`.
+- Sauvegarde nocturne : copie facultative des archives vers un dossier sur un autre stockage fourni par la DSI (`SAUVEGARDE_COPIE_DIR` dans `/opt/pj-secrets.env`), vérifiée octet par octet, 30 jours gardés ; un échec de copie alerte sans défaire la sauvegarde locale. Le réglage est contrôlé à chaque installation.
+
+### Modifié
+
+- Le contrôle quotidien de la copie vers un NAS n'est installé que si le serveur est configuré pour ce NAS (module rsync `[pj-backups]`) : il ne l'est donc pas sur le serveur de la mairie, où la copie hors serveur revient à la DSI.
 
 ## [2.15.2]
 

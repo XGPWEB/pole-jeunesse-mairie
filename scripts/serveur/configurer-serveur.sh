@@ -150,6 +150,35 @@ find "$BACKUP_DIR" -name 'pj-data-*.tar.gz' -mtime +7 -delete
 COUNT=$(ls -1 "$BACKUP_DIR"/*.sql.gz 2>/dev/null | wc -l | tr -d ' ')
 COUNT_DATA=$(ls -1 "$BACKUP_DIR"/pj-data-*.tar.gz 2>/dev/null | wc -l | tr -d ' ')
 log "$COUNT sauvegarde(s) de base et $COUNT_DATA archive(s) de donnees conservee(s)"
+
+# ── Copie hors du serveur (facultative) ──────────────────────────────────────
+# SAUVEGARDE_COPIE_DIR (dans /opt/pj-secrets.env) : dossier fourni par la DSI,
+# monté depuis un autre stockage (partage réseau…). Les archives de la nuit y
+# sont copiées puis vérifiées ; 30 jours y sont gardés. Sans ce réglage, rien
+# n'est copié : la copie hors serveur est alors à la charge de la sauvegarde de
+# la DSI (/opt/backups/pj-db). Un échec de copie alerte, mais les sauvegardes
+# locales de la nuit sont déjà faites et ne sont pas touchées.
+# « || true » : réglage absent = grep sans résultat, ce n'est pas une erreur
+# (set -e et pipefail arrêteraient sinon le script après une sauvegarde réussie).
+COPIE_DIR=$(grep '^SAUVEGARDE_COPIE_DIR=' "$SECRETS" 2>/dev/null | tail -n 1 | cut -d= -f2- | tr -d '"' | tr -d "'" | tr -d '\r' || true)
+COPIE_JOURS="${PJ_COPIE_JOURS:-30}"
+if [ -n "$COPIE_DIR" ]; then
+  [[ "$COPIE_DIR" =~ ^/[A-Za-z0-9._/-]+$ ]] || alerte "SAUVEGARDE_COPIE_DIR invalide : copie hors serveur non faite (sauvegardes locales OK)"
+  [ -d "$COPIE_DIR" ] && [ -w "$COPIE_DIR" ] || alerte "copie hors serveur impossible : $COPIE_DIR absent, non monte ou non inscriptible (sauvegardes locales OK)"
+  for f in "$BACKUP_DIR/$FILENAME" "$BACKUP_DIR/$DATA_FILE"; do
+    [ -f "$f" ] || continue
+    nom="$(basename "$f")"
+    ( umask 077; cp "$f" "$COPIE_DIR/.tmp-$nom" ) 2>>"$LOG" \
+      || { rm -f "$COPIE_DIR/.tmp-$nom"; alerte "copie hors serveur en echec pour $nom (sauvegardes locales OK)"; }
+    if ! cmp -s "$f" "$COPIE_DIR/.tmp-$nom"; then
+      rm -f "$COPIE_DIR/.tmp-$nom"; alerte "copie hors serveur differente de l'original pour $nom (sauvegardes locales OK)"
+    fi
+    mv "$COPIE_DIR/.tmp-$nom" "$COPIE_DIR/$nom"
+  done
+  find "$COPIE_DIR" -maxdepth 1 -name 'pj-*.sql.gz' -mtime +"$COPIE_JOURS" -delete 2>>"$LOG" || true
+  find "$COPIE_DIR" -maxdepth 1 -name 'pj-data-*.tar.gz' -mtime +"$COPIE_JOURS" -delete 2>>"$LOG" || true
+  log "OK — copie hors serveur vers $COPIE_DIR ($(ls -1 "$COPIE_DIR"/pj-*.sql.gz 2>/dev/null | wc -l | tr -d ' ') sauvegarde(s) de base)"
+fi
 BACKUP_SCRIPT
 chmod +x /opt/scripts/backup-db.sh
 
@@ -327,8 +356,16 @@ fi
 (crontab -l 2>/dev/null | grep -v 'backup-db.sh'; echo "0 2 * * * /opt/scripts/backup-db.sh") | crontab -
 # Health check toutes les 5 minutes
 (crontab -l 2>/dev/null | grep -v 'check-health.sh'; echo "*/5 * * * * /opt/scripts/check-health.sh") | crontab -
-# Controle quotidien de la copie NAS (apres le pull de 1h)
-(crontab -l 2>/dev/null | grep -v 'check-nas-pull.sh'; echo "30 9 * * * /opt/scripts/check-nas-pull.sh") | crontab -
-echo "  ⏰ Cron jobs configurés (backup 2h, monitoring /5min)"
+# Controle quotidien de la copie NAS (apres le pull de 1h) — seulement si ce
+# serveur est configuré pour qu'un NAS vienne chercher les sauvegardes (module
+# rsync [pj-backups]). Sans NAS (serveur de la mairie : la copie hors serveur
+# est faite par la DSI), le contrôle n'aurait rien à vérifier : il est retiré.
+if grep -qs '^\[pj-backups\]' /etc/rsyncd.conf; then
+  (crontab -l 2>/dev/null | grep -v 'check-nas-pull.sh'; echo "30 9 * * * /opt/scripts/check-nas-pull.sh") | crontab -
+  echo "  ⏰ Cron jobs configurés (backup 2h, monitoring /5min, contrôle copie NAS 9h30)"
+else
+  (crontab -l 2>/dev/null | grep -v 'check-nas-pull.sh') | crontab - || true
+  echo "  ⏰ Cron jobs configurés (backup 2h, monitoring /5min) — pas de NAS : contrôle de copie NAS non installé"
+fi
 
 echo "VPS prêt."
