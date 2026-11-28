@@ -10,8 +10,7 @@ import CongesJourWidget from '@/components/CongesJourWidget';
 import { computeDashboardAlerts, formatDateFr } from '@/lib/dashboardAlerts';
 import { getSession } from '@/lib/session';
 import { todayLocal, toLocalDateStr } from '@/lib/dates';
-import { rappelCloture, cloturePossible, type AnneeScolaire } from '@/lib/annee-scolaire';
-import { anneesCloturees, aDesDonneesAArchiver } from '@/lib/cloture-annee';
+import { assurerRappelCloture } from '@/lib/cloture-annee';
 
 const STATUT_COLORS: Record<string, string> = {
   planifiee: 'bg-blue-100 text-blue-700',
@@ -73,14 +72,11 @@ export default async function DashboardPage() {
     sortiesCompletes.length === 0 && sortiesEnAttente.length === 0 &&
     compteurs.inscriptionsEnAttente === 0 && totalListeAttente === 0;
 
-  // Rappel de clôture de l'année scolaire (à partir du 15 août), pour le compte
-  // qui gère les droits, seulement s'il y a des données à archiver.
-  let rappelAnnee: AnneeScolaire | null = null;
+  // Rappels de clôture de l'année scolaire : notifications ponctuelles à
+  // partir du 15 août (jamais d'affichage permanent), pour le compte qui gère
+  // les droits. Un incident ici ne doit pas empêcher le tableau de bord.
   if (adminSession?.gereDroits) {
-    const candidate = rappelCloture(today, await anneesCloturees(tenant_id));
-    if (candidate && cloturePossible(today, candidate) && await aDesDonneesAArchiver(tenant_id, candidate.annee)) {
-      rappelAnnee = candidate;
-    }
+    await assurerRappelCloture(tenant_id, today).catch(() => undefined);
   }
 
   return (
@@ -91,20 +87,7 @@ export default async function DashboardPage() {
       />
 
       <div className="p-8 space-y-8">
-        {rappelAnnee && (
-          <div role="status" className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-5 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="font-bold text-amber-900">Clôturer l&apos;année scolaire {rappelAnnee.annee}</p>
-              <p className="text-sm text-amber-800 mt-0.5">
-                À faire au 1er septembre : archivage de l&apos;année puis remise à zéro des jeunes, inscriptions, sorties et activités.
-                Pensez à exporter le bilan CAF avant.
-              </p>
-            </div>
-            <Link href="/admin/annees-scolaires" className="rounded-xl bg-amber-600 px-4 py-2 text-sm font-bold text-white">Préparer la clôture</Link>
-          </div>
-        )}
-
-        <AdminNotificationsPanel adminId={adminSession?.id ?? ''} />
+        <AdminNotificationsPanel adminId={adminSession?.id ?? ''} gereDroits={adminSession?.gereDroits === true} />
 
         <CongesJourWidget href="/admin/conges" />
 

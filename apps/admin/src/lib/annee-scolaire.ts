@@ -82,6 +82,26 @@ export function rappelCloture(jour: string, anneesCloturees: string[]): AnneeSco
   return anneesCloturees.includes(candidate.annee) ? null : candidate;
 }
 
+/**
+ * Dates des rappels de clôture d'une année (notifications ponctuelles, pas
+ * d'affichage permanent) : 15 et 25 août, 1er et 15 septembre, puis le 1er
+ * de chaque mois jusqu'en juillet suivant (au 15 août suivant, c'est l'année
+ * d'après qui devient à clôturer).
+ */
+export function datesRappel(a: AnneeScolaire): string[] {
+  const [yFin] = decouper(a.fin);
+  const dates = [`${yFin}-08-15`, `${yFin}-08-25`, `${yFin}-09-01`, `${yFin}-09-15`];
+  for (let m = 10; m <= 12; m++) dates.push(`${yFin}-${String(m).padStart(2, '0')}-01`);
+  for (let m = 1; m <= 7; m++) dates.push(`${yFin + 1}-${String(m).padStart(2, '0')}-01`);
+  return dates;
+}
+
+/** Dernière date de rappel atteinte à ce jour (null avant le 15 août). */
+export function etapeRappel(jour: string, a: AnneeScolaire): string | null {
+  const passees = datesRappel(a).filter(d => d <= jour);
+  return passees.length ? passees[passees.length - 1] : null;
+}
+
 /** La clôture est-elle faite après le 1er septembre (rentrée entamée) ? */
 export function clotureEnRetard(jour: string, a: AnneeScolaire): boolean {
   return jour >= a.limite;

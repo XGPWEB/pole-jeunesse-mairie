@@ -1,7 +1,7 @@
 import type { PoolClient } from 'pg';
 import pool from '@/lib/db';
 import { ecrireAuditDansTransaction } from '@/lib/audit';
-import { lireAnnee, finConservation, type AnneeScolaire } from '@/lib/annee-scolaire';
+import { lireAnnee, finConservation, anneeACloturer, cloturePossible, etapeRappel, type AnneeScolaire } from '@/lib/annee-scolaire';
 
 /**
  * Clôture d'une année scolaire : tout le périmètre est COPIÉ dans
@@ -191,6 +191,9 @@ export async function cloturerAnnee(params: {
       await client.query(`DELETE FROM ${c.table} WHERE (${c.cle})::text IN (SELECT id FROM ${c.temp})`);
     }
 
+    // L'année est clôturée : ses rappels n'ont plus lieu d'être.
+    await client.query(`DELETE FROM notifications WHERE tenant_id = $1 AND type = $2`, [params.tenantId, TYPE_RAPPEL]);
+
     await ecrireAuditDansTransaction(client, {
       action: 'CLOTURE_ANNEE_SCOLAIRE', tableName: 'annees_scolaires_clotures', recordId: a.annee,
       animateurId: params.auteur.id, animateurUsername: params.auteur.username, tenant_id: params.tenantId,
@@ -241,4 +244,41 @@ export async function purgerArchivesExpirees(tenantId: string, aujourdhui: strin
 export async function aDesDonneesAArchiver(tenantId: string, annee: string): Promise<boolean> {
   const comptes = await apercuCloture(tenantId, annee);
   return Object.values(comptes).some(n => n > 0);
+}
+
+export const TYPE_RAPPEL = 'cloture-annee';
+
+/**
+ * Rappels de clôture : des notifications PONCTUELLES (pas d'affichage
+ * permanent), aux dates de datesRappel() — 15 et 25 août, 1er et 15
+ * septembre, puis le 1er du mois — tant que l'année n'est pas clôturée et
+ * qu'il y a des données à archiver. Appelée à l'ouverture du tableau de bord.
+ *
+ * Une notification par date : identifiant déterministe, donc jamais de
+ * doublon, et une notification marquée « Traité » ne revient pas avant la
+ * date suivante. La précédente est remplacée par la nouvelle. Destinée aux
+ * administrateurs (cible « admins » : les animateurs ne la voient pas) ; le
+ * panneau ne l'affiche qu'au compte qui gère les droits.
+ */
+export async function assurerRappelCloture(tenantId: string, jour: string): Promise<void> {
+  const a = anneeACloturer(jour);
+  const cloturee = await pool.query(
+    `SELECT 1 FROM annees_scolaires_clotures WHERE tenant_id = $1 AND annee = $2`, [tenantId, a.annee]);
+  const etape = etapeRappel(jour, a);
+  if (cloturee.rowCount || !cloturePossible(jour, a) || !etape || !(await aDesDonneesAArchiver(tenantId, a.annee))) {
+    await pool.query(`DELETE FROM notifications WHERE tenant_id = $1 AND type = $2`, [tenantId, TYPE_RAPPEL]);
+    return;
+  }
+  const id = `cloture-annee-${tenantId}-${a.annee}-${etape}`;
+  await pool.query(`DELETE FROM notifications WHERE tenant_id = $1 AND type = $2 AND id <> $3`, [tenantId, TYPE_RAPPEL, id]);
+  const enRetard = jour >= a.limite;
+  await pool.query(
+    `INSERT INTO notifications (id, type, titre, message, cible, urgent, envoye_par, envoye_at, tenant_id)
+     VALUES ($1, $2, $3, $4, 'admins', $5, 'Pôle Jeunesse', now(), $6)
+     ON CONFLICT (id) DO NOTHING`,
+    [id, TYPE_RAPPEL, `Clôturer l'année scolaire ${a.annee}`,
+     enRetard
+       ? `La rentrée a commencé et l'année ${a.annee} n'est pas encore clôturée : archivage puis remise à zéro des jeunes, inscriptions, sorties et activités. Exporter le bilan CAF avant.`
+       : `À faire au 1er septembre : archivage de l'année ${a.annee} puis remise à zéro des jeunes, inscriptions, sorties et activités. Exporter le bilan CAF avant.`,
+     enRetard, tenantId]);
 }

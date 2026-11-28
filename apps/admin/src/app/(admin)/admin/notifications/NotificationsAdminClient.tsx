@@ -33,7 +33,9 @@ export default function NotificationsAdminClient() {
   const [resetResult, setResetResult] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    fetch('/api/notifications').then(r => r.json()).then(d => setNotifications(d.notifications ?? []));
+    // Les rappels de clôture d'année sont des rappels du tableau de bord, pas des messages envoyés.
+    fetch('/api/notifications').then(r => r.json())
+      .then(d => setNotifications((d.notifications ?? []).filter((n: { type?: string }) => n.type !== 'cloture-annee')));
   }, []);
 
   async function handleSend(e: React.FormEvent) {
