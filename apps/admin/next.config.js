@@ -69,7 +69,7 @@ const nextConfig = {
         // Toutes les réponses SAUF la pièce AGORA : cette route pose elle-même
         // sa politique (bac à sable pour une pièce non conforme, voir
         // lib/fiche-agora.ts). Un en-tête défini ici écraserait le sien.
-        source: '/((?!api/jeunes/fiche-agora|api/sorties/bon-commande).*)',
+        source: '/((?!api/jeunes/fiche-agora|api/sorties/bon-commande|api/archives/piece).*)',
         headers: [{ key: 'Content-Security-Policy', value: csp }],
       },
       {

@@ -89,7 +89,7 @@ export default function AnneesScolairesClient({ candidate, apercu, cloturees }: 
 
           <div className="rounded-xl bg-blue-50 border border-blue-200 p-4 text-sm text-blue-900 space-y-1">
             <p className="font-semibold">Avant de clôturer</p>
-            <p>1. Exporter le bilan CAF de l&apos;année : les statistiques repartent ensuite de zéro. <Link href="/admin/statistiques" className="underline">Statistiques</Link></p>
+            <p>1. Exporter le bilan CAF de l&apos;année : les statistiques repartent ensuite de zéro. <Link prefetch={false} href="/admin/statistiques" className="underline">Statistiques</Link></p>
             <p>2. Une sauvegarde complète de la base est faite automatiquement juste avant la clôture.</p>
           </div>
 
@@ -136,7 +136,9 @@ export default function AnneesScolairesClient({ candidate, apercu, cloturees }: 
             <tbody>
               {cloturees.map(c => (
                 <tr key={c.annee} className="border-t border-gray-100">
-                  <td className="px-4 py-2 font-semibold">{c.annee}</td>
+                  <td className="px-4 py-2 font-semibold">
+                    <Link prefetch={false} href={`/admin/annees-scolaires/${c.annee}`} className="text-[#6B1A6E] underline">{c.annee}</Link>
+                  </td>
                   <td className="px-4 py-2">{dateFr(c.clotureeLe)}</td>
                   <td className="px-4 py-2">{c.clotureeParNom}</td>
                   <td className="px-4 py-2 text-right font-mono">{c.total}</td>
