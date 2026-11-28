@@ -22,7 +22,12 @@ export default defineConfig({
     include: ['__tests__/integration/**/*.test.ts'],
     setupFiles: ['./__tests__/integration/setup.ts'],
     fileParallelism: false,
-    testTimeout: 10_000,
+    // Plusieurs tests de concurrence répètent leur scénario 8 à 20 fois en
+    // vidant la base à chaque tour. Ils durent ~1 s en local, mais plus de
+    // 10 s sur les machines partagées de GitHub Actions (échec du 28/11 sur
+    // main : délai dépassé, aucune vérification en défaut). 30 s laisse la
+    // marge ; un test réellement bloqué échoue toujours.
+    testTimeout: 30_000,
     env: { NODE_ENV: 'test' },
   },
   resolve: {
