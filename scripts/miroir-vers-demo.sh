@@ -99,13 +99,16 @@ if d remote get-url "$DISTANT" >/dev/null 2>&1; then
 else
   d remote add "$DISTANT" "$SOURCE"
 fi
+# --no-tags : les tags de la mairie (v2.15.0…) ne doivent jamais entrer dans
+# la démo, qui a ses propres tags du même nom (un v2.13.0 local de la démo a
+# été remplacé ainsi le 28/11, sans être poussé).
 # Source de vérité : le main de GitHub (origin), pour qu'une PR fusionnée en
 # ligne soit vue sans « git pull ». Hors ligne : main local, avec un avertissement.
 if git -C "$SOURCE" fetch -q origin "$BRANCHE_SOURCE" 2>/dev/null; then
-  d fetch -q "$DISTANT" "+refs/remotes/origin/$BRANCHE_SOURCE:$REF_SOURCE"
+  d fetch -q --no-tags "$DISTANT" "+refs/remotes/origin/$BRANCHE_SOURCE:$REF_SOURCE"
 else
   echo "Attention : GitHub injoignable, lecture du main local de $SOURCE." >&2
-  d fetch -q "$DISTANT" "+refs/heads/$BRANCHE_SOURCE:$REF_SOURCE"
+  d fetch -q --no-tags "$DISTANT" "+refs/heads/$BRANCHE_SOURCE:$REF_SOURCE"
 fi
 
 if [ "$MODE" = "--initialiser" ]; then
