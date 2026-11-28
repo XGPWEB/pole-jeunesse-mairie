@@ -23,6 +23,10 @@ SORTIE="${1:-}"
 mkdir -p "$SORTIE"
 SORTIE="$(cd "$SORTIE" && pwd)"
 rm -f "$SORTIE"/pj-admin-deploy.tar.gz "$SORTIE"/pj-admin-static.tar.gz "$SORTIE"/pj-admin-data.tar.gz
+# Build depuis un dossier .next vide : un « next dev » précédent y laisse des
+# types générés (.next/dev/types) pour des pages d'une autre version, que le
+# contrôle de types du build refuse.
+rm -rf "$ADMIN_DIR/.next"
 
 GREEN='\033[0;32m'; YELLOW='\033[1;33m'; RED='\033[0;31m'; NC='\033[0m'
 
