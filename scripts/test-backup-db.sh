@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Test local du script de sauvegarde que deploy.sh installe sur le serveur
-# (/opt/scripts/backup-db.sh). Le script est EXTRAIT de deploy.sh tel quel, puis
+# (/opt/scripts/backup-db.sh). Le script est EXTRAIT de scripts/serveur/configurer-serveur.sh tel quel, puis
 # exécuté ici contre une base PostgreSQL jetable et des répertoires temporaires.
 # Aucun accès distant, aucun courriel : sans msmtp configuré, l'alerte se
 # limite à une ligne de journal.
@@ -38,9 +38,9 @@ fi
 
 # ── Le script, tel que deploy.sh l'écrit sur le serveur ──────────────────────
 SCRIPT="${T}/backup-db.sh"
-awk '/^cat > \/opt\/scripts\/backup-db.sh << .BACKUP_SCRIPT.$/{f=1;next} /^BACKUP_SCRIPT$/{f=0} f' "${RACINE}/deploy.sh" > "${SCRIPT}"
+awk '/^cat > \/opt\/scripts\/backup-db.sh << .BACKUP_SCRIPT.$/{f=1;next} /^BACKUP_SCRIPT$/{f=0} f' "${RACINE}/scripts/serveur/configurer-serveur.sh" > "${SCRIPT}"
 if [ ! -s "${SCRIPT}" ] || ! bash -n "${SCRIPT}"; then
-  echo "❌ Script de sauvegarde introuvable ou invalide dans deploy.sh : adapter ce test." >&2; exit 1
+  echo "❌ Script de sauvegarde introuvable ou invalide dans scripts/serveur/configurer-serveur.sh : adapter ce test." >&2; exit 1
 fi
 
 PASS=0; FAIL=0

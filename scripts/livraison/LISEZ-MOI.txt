@@ -1,0 +1,60 @@
+PÔLE JEUNESSE — VERSION __VERSION__ (commit __COMMIT__, préparée le __DATE__)
+Notice d'installation pour la DSI
+══════════════════════════════════════════════════════════════════════
+
+CE QUE CONTIENT CE PAQUET
+  installer.sh      le seul script à lancer
+  application/      l'application déjà construite (aucun accès Internet,
+                    aucun téléchargement, aucune compilation sur le serveur)
+  migrations/       les évolutions de la base de données
+  serveur/          les scripts appelés par installer.sh
+  VERSION           version, commit et version de Node attendue (Node __NODE__)
+  SHA256SUMS        empreintes de tous les fichiers du paquet
+
+CE QUI N'EST JAMAIS TOUCHÉ
+  Les données saisies (base PostgreSQL, /opt/pj-shared/data) et les réglages
+  du serveur (/opt/pj-secrets.env, /opt/pj-smtp.env). Le paquet ne contient
+  aucune donnée et aucun mot de passe.
+
+AVANT DE COMMENCER
+  1. Vérifier l'empreinte du zip reçu avec celle communiquée à part :
+       sha256sum pole-jeunesse-__VERSION__.zip
+  2. Choisir un moment calme : l'application est indisponible environ une
+     minute pendant la bascule. Aucune saisie en cours n'est perdue, mais un
+     formulaire envoyé pendant cette minute devra être renvoyé.
+
+INSTALLATION (en root, sur le serveur)
+  unzip pole-jeunesse-__VERSION__.zip        (ou : python3 -m zipfile -e pole-jeunesse-__VERSION__.zip .)
+  cd pole-jeunesse-__VERSION__
+  sudo bash installer.sh --simulation         contrôles seuls, rien n'est modifié
+  sudo bash installer.sh                      installation
+
+  L'installation :
+    - sauvegarde la base juste avant toute modification
+      (/opt/backups/pj-db/avant-livraison-__VERSION__-<date>.dump) ;
+    - applique les migrations de la base (uniquement des ajouts) ;
+    - installe la nouvelle version À CÔTÉ de l'actuelle, la vérifie, puis bascule ;
+    - si elle ne répond pas correctement, remet AUTOMATIQUEMENT l'ancienne
+      version en service.
+
+  Résultat attendu, à la fin :
+    ✅ Pôle Jeunesse __VERSION__ installé et vérifié
+
+  Contrôle : https://<adresse du site>/api/health doit annoncer "version":"__VERSION__".
+
+SI QUELQUE CHOSE NE VA PAS
+  - « La version en service n'a pas été modifiée » : rien n'a changé, le site
+    fonctionne comme avant. Transmettre le journal au développeur.
+  - « la version précédente a été remise en service automatiquement » : le
+    site fonctionne avec l'ancienne version. Transmettre le journal.
+  - Un problème constaté après coup, à l'usage :
+      sudo bash installer.sh --retour-arriere
+    remet la version précédente en service (la base n'est pas modifiée).
+  - « INTERVENTION REQUISE » : contacter le développeur avec le journal.
+
+  Journal de toutes les installations : /var/log/pj-livraisons.log
+  (il ne contient aucun mot de passe).
+
+CONSERVATION
+  Garder les zips des versions installées : chacun permet de réinstaller
+  exactement la même version.

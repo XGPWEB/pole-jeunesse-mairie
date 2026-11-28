@@ -104,8 +104,27 @@ jobs:
         working-directory: .
         run: bash scripts/test-backup-db.sh
 
+      # Livraison par zip (DSI) : sauvegarde juste avant installation, puis
+      # migrations suivies en base, appliquées une fois, dans l'ordre.
+      - name: Sauvegarde avant livraison
+        working-directory: .
+        run: bash scripts/test-sauvegarder-avant-livraison.sh
+
+      - name: Migrations appliquées dans l'ordre, sans perte des saisies
+        working-directory: .
+        run: bash scripts/test-appliquer-migrations.sh
+
       - name: Build de production
         run: npm run build
+
+      # Le zip remis à la DSI, fabriqué comme pour une vraie livraison, puis
+      # installé de bout en bout (vraie application, vraie base jetable, faux
+      # PM2) : simulation, paquet modifié, migrations, échec, retour arrière.
+      - name: Livraison DSI — fabrication du zip et installation de bout en bout
+        working-directory: .
+        run: |
+          bash scripts/preparer-livraison.sh
+          bash scripts/test-installer.sh
 
       # npm audit signale braces, micromatch et postcss (niveau « high ») : ce
       # sont des outils de build. Ce contrôle garantit qu'ils ne partent pas en
@@ -167,6 +186,7 @@ jobs:
       - name: Syntaxe des scripts shell
         run: |
           bash -n deploy.sh
+          for f in scripts/serveur/*.sh; do bash -n "$f"; done
           bash -n scripts/check-deploy-secrets.sh
           bash -n scripts/check-shell-interpolations.sh
           bash -n scripts/check-deploy-schema.sh

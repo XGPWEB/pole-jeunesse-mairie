@@ -15,7 +15,7 @@ ordinateur (administration et animateurs). Il n'y a pas d'application mobile.
 | Données | Base remise à zéro : on ne garde que la configuration et les comptes administrateurs |
 | Adresse | Nouvelle adresse de la ville, par exemple `polejeunesse.ville-nogentsurmarne.fr` (à confirmer avec la DSI) ; l'ancienne adresse n'est pas reprise |
 | Code | Dépôt public `XGPWEB/pole-jeunesse-mairie`, sans historique ni données de démonstration |
-| Mises à jour | `deploy.sh` lancé depuis le Mac, à travers le VPN de la mairie. Pas de déploiement automatique depuis GitHub : le dépôt étant public, aucun runner GitHub n'est installé sur le serveur |
+| Mises à jour | **La DSI installe chaque version à partir d'un zip** fabriqué sur le Mac (`scripts/preparer-livraison.sh`) et envoyé avec son empreinte SHA-256. Le serveur n'a besoin d'aucun accès à GitHub ni à Internet pour installer. Pas de déploiement automatique depuis GitHub : le dépôt est public. Voir la section 10 |
 | Synchronisations externes de l'agenda PIJ | Désactivées (aucune variable de synchronisation sur le nouveau serveur) |
 
 ## Ce que devient chaque donnée
@@ -97,7 +97,7 @@ ssh -i "$SSH_KEY" MAIRIE
 Sur le serveur :
 
 ```bash
-apt update && apt install -y postgresql nginx certbot python3-certbot-nginx curl gzip msmtp
+apt update && apt install -y postgresql nginx certbot python3-certbot-nginx curl gzip msmtp unzip
 curl -fsSL https://deb.nodesource.com/setup_24.x | bash - && apt install -y nodejs
 npm install -g pm2
 timedatectl set-timezone Europe/Paris
@@ -190,26 +190,27 @@ vide les tables, met les archives CAF de côté et redémarre l'application.
 
 ## 6. Déployer l'application
 
-Dans `deploy.env` (à la racine du dépôt, non versionné) :
-
-```
-VPS_IP=<ip du serveur mairie>
-VPS_USER=root
-SSH_KEY=$HOME/.ssh/<votre clé>
-```
+La première installation se fait comme toutes les suivantes : avec le zip de
+la version (section 10). Sur le serveur, en root :
 
 ```bash
-bash deploy.sh
+unzip pole-jeunesse-<version>.zip && cd pole-jeunesse-<version>
+sudo bash installer.sh --simulation
+sudo bash installer.sh
 ```
 
-`deploy.sh` contrôle Node, les secrets et le schéma de la base, lance les tests,
-livre la version, installe la sauvegarde nocturne (2 h) et la supervision
-(toutes les 5 min). `scripts/reinitialiser-mot-de-passe.sh` et
+`installer.sh` contrôle le paquet, Node et les réglages, sauvegarde la base,
+applique les migrations, installe et vérifie la version, puis met en place la
+sauvegarde nocturne (2 h) et la supervision (toutes les 5 min).
+
+Si vous avez vous-même un accès SSH au serveur par le VPN, `bash deploy.sh`
+depuis le Mac fait la même chose (mêmes scripts), avec `deploy.env` :
+`VPS_IP`, `VPS_USER`, `SSH_KEY`. `scripts/reinitialiser-mot-de-passe.sh` et
 `scripts/remise-a-zero.sh` lisent aussi `deploy.env`.
 
 ### Certificat
 
-Tant qu'aucun certificat n'est en place, `deploy.sh` pose une configuration
+Tant qu'aucun certificat n'est en place, l'installation pose une configuration
 HTTP simple. Ensuite, selon la réponse de la DSI :
 
 **Let's Encrypt** (le serveur doit être joignable depuis Internet sur le port 80,
@@ -217,7 +218,7 @@ DNS en place) :
 
 ```bash
 certbot --nginx -d <adresse>
-bash deploy.sh   # régénère la configuration Nginx HTTPS
+sudo bash installer.sh   # dans le dossier du zip : régénère la configuration Nginx HTTPS
 ```
 
 **Certificat fourni par la mairie** (ex. `*.ville-nogentsurmarne.fr`) : le
@@ -231,7 +232,7 @@ install -m 600 privkey.pem   /etc/ssl/pole-jeunesse/privkey.pem
 printf 'SSL_CERTIFICAT=/etc/ssl/pole-jeunesse/fullchain.pem\nSSL_CLE=/etc/ssl/pole-jeunesse/privkey.pem\n' >> /opt/pj-secrets.env
 ```
 
-puis `bash deploy.sh` depuis le Mac. Le renouvellement est alors à la charge
+puis relancer `sudo bash installer.sh` (dans le dossier du zip). Le renouvellement est alors à la charge
 de la DSI (le contrôle des secrets avertit à moins de 30 jours de l'expiration) ;
 demander que `/etc/ssl/pole-jeunesse` soit compris dans la sauvegarde du serveur.
 
@@ -271,6 +272,73 @@ en cas de problème, l'équipe continue à l'utiliser le temps de corriger. Le
 garder au moins **2 semaines** après la mise en service, puis le résilier après
 une dernière sauvegarde et la suppression des données personnelles qu'il
 contient.
+
+## 10. Mises à jour (chaque nouvelle version)
+
+### Ce que devient le travail des agents
+
+Une mise à jour remplace **le code**, jamais **les données** :
+
+| Remplacé | Jamais touché |
+|---|---|
+| L'application (nouveau dossier dans `/opt/pj-releases/`, l'ancien est gardé) | La base PostgreSQL : fiches, inscriptions, pointages, comptes… |
+| La configuration Nginx, les scripts de sauvegarde et de supervision | Les fichiers sur disque (`/opt/pj-shared/data`, archives CAF) |
+| | Les réglages (`/opt/pj-secrets.env`, `/opt/pj-smtp.env`) |
+
+Quand une version a besoin d'une nouvelle colonne ou d'une nouvelle table, elle
+apporte une **migration** (`apps/admin/migrations/`, règles dans son
+`LISEZ-MOI.md`) : elle **ajoute** seulement, les saisies existantes sont
+conservées, et l'ancienne version fonctionne encore avec la base migrée (le
+retour arrière reste possible). Chaque migration est appliquée une seule fois,
+dans une transaction, **après une sauvegarde de la base faite juste avant**
+(`/opt/backups/pj-db/avant-livraison-<version>-<date>.dump`).
+
+L'application est indisponible environ une minute pendant la bascule.
+
+### De votre côté (sur le Mac)
+
+1. Corriger et faire évoluer dans ce dépôt, par PR, jusqu'à `main` (CI verte).
+2. Monter la version : `node scripts/version.mjs patch` (ou `minor`, ou `major`
+   si la version exige une nouvelle variable de réglage), compléter le
+   CHANGELOG, valider, fusionner.
+3. Sur `main` à jour, sans modification en cours :
+
+   ```bash
+   bash scripts/preparer-livraison.sh
+   git tag v<version> && git push origin v<version>
+   ```
+
+4. Envoyer `livraisons/pole-jeunesse-<version>.zip` à la DSI et, **par un autre
+   canal** (message séparé), l'empreinte SHA-256 affichée. Signaler toute
+   action manuelle (nouvelle variable dans `/opt/pj-secrets.env`, nouvelle
+   version de Node).
+
+### Du côté de la DSI (sur le serveur)
+
+La notice `LISEZ-MOI.txt` est dans le zip :
+
+```bash
+sha256sum pole-jeunesse-<version>.zip      # comparer avec l'empreinte reçue
+unzip pole-jeunesse-<version>.zip && cd pole-jeunesse-<version>
+sudo bash installer.sh --simulation        # contrôles et migrations prévues, rien n'est modifié
+sudo bash installer.sh
+```
+
+| Ce que `installer.sh` affiche | Ce que cela veut dire |
+|---|---|
+| `✅ Pôle Jeunesse <version> installé et vérifié` | Terminé |
+| « La version en service n'a pas été modifiée » | Arrêt avant toute bascule (paquet, réglages, sauvegarde, migration, schéma) : le site fonctionne comme avant |
+| « la version précédente a été remise en service automatiquement » | La nouvelle version ne répondait pas : retour automatique, le site fonctionne |
+| « INTERVENTION REQUISE » | Rare : vous contacter avec `/var/log/pj-livraisons.log` |
+
+Un problème constaté à l'usage : `sudo bash installer.sh --retour-arriere`
+remet la version précédente (la base n'est pas modifiée). Si une restauration
+de la base était vraiment nécessaire (application arrêtée) :
+`pg_restore --clean --if-exists -d "$DATABASE_URL" /opt/backups/pj-db/avant-livraison-<version>-<date>.dump`
+— elle fait perdre les saisies faites depuis l'installation.
+
+Les tests du dispositif (en local et dans la CI) : `scripts/test-installer.sh`
+installe un vrai zip de bout en bout, avec une base jetable.
 
 ## Essayer en local
 
