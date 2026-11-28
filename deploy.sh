@@ -148,7 +148,9 @@ if [ -z "${VERSION_ATTENDUE}" ] || [ -z "${COMMIT_ATTENDU}" ]; then
   echo -e "${RED}  ❌ Version (fichier VERSION) ou commit Git introuvable : impossible de vérifier ce qui sera livré.${NC}"
   exit 1
 fi
-if [ -n "$(git -C "$LOCAL_ROOT" status --porcelain 2>/dev/null)" ]; then
+# Même règle que next.config.js : next-env.d.ts, régénéré par Next à chaque
+# lancement, ne rend pas le build « modifié ».
+if [ -n "$(git -C "$LOCAL_ROOT" status --porcelain -- . ':(top,exclude)apps/admin/next-env.d.ts' 2>/dev/null)" ]; then
   echo -e "${YELLOW}  ⚠️  Fichiers non commités : le build portera le commit ${COMMIT_ATTENDU}-modifié.${NC}"
 fi
 echo -e "  Version à livrer : ${VERSION_ATTENDUE} (commit ${COMMIT_ATTENDU})"
