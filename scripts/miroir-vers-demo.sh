@@ -79,6 +79,10 @@ ETAT="$DEMO/.git/MIROIR_EN_COURS"
 [ "$(cd "$DEMO" && pwd -P)" != "$(cd "$SOURCE" && pwd -P)" ] || { echo "DEMO désigne ce dépôt-ci." >&2; exit 1; }
 
 d() { git -C "$DEMO" "$@"; }
+# next-env.d.ts est régénéré par Next à chaque « dev » ou « build » de la démo :
+# il ne compte ni comme une modification en cours, ni dans un report (même
+# règle que next.config.js et deploy.sh).
+HORS_NEXT_ENV=(-- . ':(top,exclude)apps/admin/next-env.d.ts')
 
 est_exclu() {
   local f="$1" motif
@@ -173,7 +177,7 @@ elif [ "$MODE" = "--continuer" ]; then
     echo "Il reste des fichiers en conflit :" >&2; d diff --name-only --diff-filter=U >&2; exit 1
   fi
   # Seuls les fichiers déjà suivis sont pris en compte (jamais les non suivis).
-  d add -u
+  d add -u "${HORS_NEXT_ENV[@]}"
   if d diff --cached --quiet; then
     echo "  ignoré    $(d log -1 --format='%h %s' "$EN_COURS")  (rien à reporter après résolution)"
     d config --add miroir.mairie.ignores "$EN_COURS"
@@ -204,7 +208,7 @@ if [ "$MODE" != "--simulation" ] && [ "$MODE" != "--continuer" ]; then
     echo "Aucune branche créée ; la démo n'a pas bougé."
     exit 0
   fi
-  if [ -n "$(d status --porcelain --untracked-files=no)" ]; then
+  if [ -n "$(d status --porcelain --untracked-files=no "${HORS_NEXT_ENV[@]}")" ]; then
     echo "Le dépôt de démo a des modifications non validées : validez-les ou mettez-les de côté." >&2
     exit 1
   fi
