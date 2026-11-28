@@ -55,6 +55,19 @@ SI QUELQUE CHOSE NE VA PAS
   Journal de toutes les installations : /var/log/pj-livraisons.log
   (il ne contient aucun mot de passe).
 
+SAUVEGARDES (mises en place par l'installation)
+  - chaque nuit à 2 h : base et fichiers de l'application, 7 jours gardés ;
+  - avant chaque installation : la base, 10 gardées.
+  Elles sont dans /opt/backups/pj-db, SUR LE SERVEUR : leur copie ailleurs
+  est à la charge de la DSI. Soit la sauvegarde du serveur inclut
+  /opt/backups/pj-db, /opt/pj-shared/data, /opt/pj-secrets.env et
+  /opt/pj-smtp.env ; soit indiquer dans /opt/pj-secrets.env un dossier monté
+  sur un autre stockage :
+    SAUVEGARDE_COPIE_DIR=/mnt/<partage>/pole-jeunesse
+  la sauvegarde nocturne y recopie alors ses archives (30 jours gardés) et
+  alerte l'administrateur si la copie échoue.
+  Journal : /var/log/pj-backup.log
+
 CONSERVATION
   Garder les zips des versions installées : chacun permet de réinstaller
   exactement la même version.

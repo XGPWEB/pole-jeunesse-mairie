@@ -59,7 +59,7 @@ Questions envoyées à la DSI ; cocher au fur et à mesure des réponses.
 - [ ] **Adresse** : sous-domaine de la ville (ex. `polejeunesse.ville-nogentsurmarne.fr`), qui gère les DNS.
 - [ ] **Certificat** : Let's Encrypt (nécessite un accès depuis Internet) ou certificat de la mairie (ex. `*.ville-nogentsurmarne.fr`).
 - [ ] **Messagerie** : SMTP de la mairie (hôte, port, compte d'envoi) pour les identifiants des animateurs, le mot de passe oublié et les alertes.
-- [ ] **Sauvegardes** : sauvegarde du serveur par la DSI ; emplacement pour une copie des sauvegardes hors du serveur.
+- [ ] **Sauvegardes** : l'application sauvegarde elle-même la base et ses fichiers chaque nuit à 2 h (7 jours gardés) et avant chaque installation (10 gardées), dans `/opt/backups/pj-db`, **sur le serveur**. La **copie hors du serveur** revient à la DSI (aucun NAS externe n'est utilisé à la mairie) : soit la sauvegarde du serveur par la DSI inclut `/opt/backups/pj-db`, `/opt/pj-shared/data`, `/opt/pj-secrets.env`, `/opt/pj-smtp.env` (et `/etc/ssl/pole-jeunesse` si certificat fourni) ; soit la DSI fournit un dossier sur un autre stockage (partage réseau monté), indiqué dans `SAUVEGARDE_COPIE_DIR` : la sauvegarde nocturne y recopie ses archives, vérifiées, 30 jours gardés, et alerte si la copie échoue.
 - [ ] **Supervision** : outil de la DSI où ajouter le contrôle `https://<adresse>/api/health`.
 - [ ] **RGPD** : information du DPO / fiche du registre des traitements (données de mineurs, renseignements sanitaires).
 
@@ -119,6 +119,7 @@ Créer `/opt/pj-secrets.env` **à neuf** (`chmod 600`), avec uniquement :
 | `DATABASE_URL` | `postgresql://pj_admin:<mot de passe>@localhost:5432/pole_jeunesse` |
 | `JWT_SECRET` | **nouveau** : `openssl rand -base64 48` (tout le monde devra se reconnecter, c'est voulu) |
 | `SSL_CERTIFICAT`, `SSL_CLE` | **seulement si la DSI fournit le certificat** : chemins absolus du certificat (chaîne complète, PEM) et de sa clé privée, ex. `/etc/ssl/pole-jeunesse/fullchain.pem` et `/etc/ssl/pole-jeunesse/privkey.pem`. Les deux ou aucun ; sans eux, Let's Encrypt. |
+| `SAUVEGARDE_COPIE_DIR` | **facultatif** : dossier sur un autre stockage, fourni par la DSI (ex. `/mnt/sauvegardes/pole-jeunesse`), où la sauvegarde nocturne recopie ses archives. Doit exister et être inscriptible ; contrôlé à chaque installation |
 | `APP_BASE_URL` | `https://<adresse>` — **obligatoire**, en minuscules, sans « / » final. Seule source de l'adresse : liens des courriels, configuration Nginx et certificat, supervision. `deploy.sh` refuse de déployer sans elle. |
 | `IDFM_API_KEY` | reprise de l'hébergement actuel |
 | `INTERNAL_MONITORING_SECRET` | nouveau : `openssl rand -hex 32` |

@@ -12,6 +12,14 @@ Rubriques possibles dans chaque version : *Ajouté*, *Modifié*, *Corrigé*, *S�
 
 ## [À venir]
 
+### Ajouté
+
+- Sauvegarde nocturne : copie facultative des archives vers un dossier sur un autre stockage fourni par la DSI (`SAUVEGARDE_COPIE_DIR` dans `/opt/pj-secrets.env`), vérifiée octet par octet, 30 jours gardés ; un échec de copie alerte sans défaire la sauvegarde locale. Le réglage est contrôlé à chaque installation.
+
+### Modifié
+
+- Le contrôle quotidien de la copie vers un NAS n'est installé que si le serveur est configuré pour ce NAS (module rsync `[pj-backups]`) : il ne l'est donc pas sur le serveur de la mairie, où la copie hors serveur revient à la DSI.
+
 ## [2.15.2]
 
 L'application elle-même est inchangée par rapport à la 2.15.1 ; cette version

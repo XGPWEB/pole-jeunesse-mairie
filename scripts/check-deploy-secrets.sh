@@ -100,4 +100,17 @@ if [ -n "$CERT" ] || [ -n "$CLE" ]; then
   echo "  🔒 Certificat fourni utilisable"
 fi
 
+# Copie des sauvegardes hors du serveur (facultative) : dossier fourni par la
+# DSI (partage réseau monté…), où la sauvegarde nocturne recopie ses archives.
+COPIE="$(read_secret SAUVEGARDE_COPIE_DIR)"
+if [ -n "$COPIE" ]; then
+  [[ "$COPIE" =~ ^/[A-Za-z0-9._/-]+$ ]] || fail "SAUVEGARDE_COPIE_DIR : chemin absolu attendu, sans espace ni caractère spécial."
+  case "${COPIE%/}" in
+    /opt/backups/pj-db|/opt/backups/pj-db/*) fail "SAUVEGARDE_COPIE_DIR doit être hors de /opt/backups/pj-db (c'est une copie ailleurs)." ;;
+  esac
+  [ -d "$COPIE" ] || fail "SAUVEGARDE_COPIE_DIR : dossier introuvable ou partage non monté : $COPIE"
+  [ -w "$COPIE" ] || fail "SAUVEGARDE_COPIE_DIR : dossier non inscriptible : $COPIE"
+  echo "  🗂  Copie des sauvegardes hors serveur : $COPIE"
+fi
+
 echo "  🔑 Fichier secrets présent, DATABASE_URL, JWT_SECRET et APP_BASE_URL utilisables"

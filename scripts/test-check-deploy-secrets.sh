@@ -87,6 +87,19 @@ if command -v openssl >/dev/null 2>&1; then
   fi
 fi
 
+# Copie des sauvegardes hors serveur (SAUVEGARDE_COPIE_DIR, facultative)
+mkdir -p "$TMP/partage" "$TMP/lecture-seule"; chmod 555 "$TMP/lecture-seule"
+B2="$D\n$J\n$URL"
+expect 0 "copie hors serveur : dossier valide"      "$B2\nSAUVEGARDE_COPIE_DIR=$TMP/partage"
+expect 1 "copie hors serveur : dossier absent"      "$B2\nSAUVEGARDE_COPIE_DIR=$TMP/non-monte"
+expect 1 "copie hors serveur : chemin relatif"      "$B2\nSAUVEGARDE_COPIE_DIR=partage"
+expect 1 "copie hors serveur : dans pj-db"          "$B2\nSAUVEGARDE_COPIE_DIR=/opt/backups/pj-db/copie"
+expect 1 "copie hors serveur : caractère spécial"   "$B2\nSAUVEGARDE_COPIE_DIR=$TMP/partage;rm"
+if [ "$(id -u)" -ne 0 ]; then
+  expect 1 "copie hors serveur : non inscriptible"  "$B2\nSAUVEGARDE_COPIE_DIR=$TMP/lecture-seule"
+fi
+chmod 755 "$TMP/lecture-seule"
+
 # Le message d'erreur ne doit jamais contenir la valeur refusée.
 printf '%s\nJWT_SECRET=%s\n' "$DB" "court-mais-confidentiel" > "$TMP/secrets.env"
 if bash "$CHECK" "$TMP/secrets.env" 2>&1 | grep -q "court-mais-confidentiel"; then

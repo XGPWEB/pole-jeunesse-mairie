@@ -13,7 +13,9 @@
 #   - une archive de données en échec alerte, s'arrête AVANT la purge et ne
 #     retire rien des sauvegardes existantes ;
 #   - un répertoire de données absent ou vide n'est pas une erreur ;
-#   - la purge ne retire que ce qui a plus de 7 jours, dumps comme archives.
+#   - la purge ne retire que ce qui a plus de 7 jours, dumps comme archives ;
+#   - la copie hors serveur (SAUVEGARDE_COPIE_DIR) est identique, protégée,
+#     purgée après 30 jours, et son échec alerte sans défaire la sauvegarde.
 #
 # Usage : bash scripts/test-backup-db.sh
 # Connexion : variables PG* habituelles ; par défaut l'utilisateur courant sur
@@ -159,6 +161,31 @@ sauvegarder PJ_SECRETS="${T}/secrets-faux.env"
 vrai "code de sortie non nul" "[ '${CODE}' != 0 ]"
 egal "aucun dump ni archive ajouté" "${AVANT_DUMPS} ${AVANT_ARCHIVES}" "$(nb 'pj-*.sql.gz') $(nb 'pj-data-*.tar.gz')"
 vrai "le journal signale l'échec" "tail -n 3 '${T}/journal' | grep -q 'ÉCHEC'"
+
+echo "6. Copie hors du serveur (SAUVEGARDE_COPIE_DIR) : copiée, vérifiée, 30 jours gardés"
+PARTAGE="${T}/partage"; mkdir -p "${PARTAGE}"
+cp "${T}/secrets.env" "${T}/secrets-copie.env"; echo "SAUVEGARDE_COPIE_DIR=${PARTAGE}" >> "${T}/secrets-copie.env"
+touch -t 202601010000 "${PARTAGE}/pj-20260101-000000.sql.gz" "${PARTAGE}/pj-data-20260101-000000.tar.gz"
+touch "${PARTAGE}/pj-recent-copie.sql.gz" "${PARTAGE}/autre-fichier.txt"
+sauvegarder PJ_SECRETS="${T}/secrets-copie.env"
+egal "code de sortie" "0" "${CODE}"
+DERNIER_DUMP="$(ls -1t "${SAUV}"/pj-*.sql.gz | grep -v pj-data | head -n 1)"; DERNIERE_ARCH="$(ls -1t "${SAUV}"/pj-data-*.tar.gz | head -n 1)"
+vrai "le dump de la nuit est copié à l'identique" "cmp -s '${DERNIER_DUMP}' '${PARTAGE}/$(basename "${DERNIER_DUMP}")'"
+vrai "l'archive des données est copiée à l'identique" "cmp -s '${DERNIERE_ARCH}' '${PARTAGE}/$(basename "${DERNIERE_ARCH}")'"
+egal "copies lisibles par leur seul propriétaire" "600" "$(droits "${PARTAGE}/$(basename "${DERNIER_DUMP}")")"
+vrai "copies de plus de 30 jours retirées" "[ ! -e '${PARTAGE}/pj-20260101-000000.sql.gz' ] && [ ! -e '${PARTAGE}/pj-data-20260101-000000.tar.gz' ]"
+vrai "copies récentes et autres fichiers gardés" "[ -e '${PARTAGE}/pj-recent-copie.sql.gz' ] && [ -e '${PARTAGE}/autre-fichier.txt' ]"
+vrai "aucun fichier temporaire laissé" "! ls -a '${PARTAGE}' | grep -q '^\.tmp-'"
+vrai "le journal mentionne la copie" "tail -n 2 '${T}/journal' | grep -q 'copie hors serveur'"
+
+echo "7. Partage non monté : alerte, mais les sauvegardes locales de la nuit sont faites"
+cp "${T}/secrets.env" "${T}/secrets-absent.env"; echo "SAUVEGARDE_COPIE_DIR=${T}/non-monte" >> "${T}/secrets-absent.env"
+AVANT_DUMPS="$(nb 'pj-*.sql.gz')"
+sleep 1
+sauvegarder PJ_SECRETS="${T}/secrets-absent.env"
+vrai "code de sortie non nul (alerte)" "[ '${CODE}' != 0 ]"
+vrai "la sauvegarde locale de la nuit est faite" "[ \"$(nb 'pj-*.sql.gz')\" -gt '${AVANT_DUMPS}' ]"
+vrai "le journal dit que la copie est impossible" "tail -n 2 '${T}/journal' | grep -q 'copie hors serveur impossible'"
 
 echo ""
 echo "backup-db : ${PASS} réussi(s), ${FAIL} échec(s)"
