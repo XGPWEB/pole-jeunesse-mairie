@@ -76,7 +76,7 @@ fi
 ZIP="${SORTIE}/${NOM}.zip"
 rm -f "${ZIP}"
 ( cd "${TRAVAIL}" && zip -q -r -X "${ZIP}" "${NOM}" )
-EMPREINTE="$(shasum -a 256 "${ZIP}" | cut -d' ' -f1)"
+if command -v sha256sum >/dev/null 2>&1; then EMPREINTE="$(sha256sum "${ZIP}" | cut -d' ' -f1)"; else EMPREINTE="$(shasum -a 256 "${ZIP}" | cut -d' ' -f1)"; fi
 MIGRATIONS="$(find "${P}/migrations" -name '*.sql' | wc -l | tr -d ' ')"
 
 echo ""

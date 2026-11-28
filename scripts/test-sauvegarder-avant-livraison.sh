@@ -27,7 +27,11 @@ SORTIE="$(bash "${SCRIPT}" 2.15.0 "${TMP}/secrets.env" 2>&1)"; CODE=$?
 [ "${CODE}" -eq 0 ] && ok "sauvegarde réussie" || ko "sauvegarde : ${SORTIE}"
 F="$(ls -1 "${PJ_BACKUP_DIR}"/avant-livraison-2.15.0-*.dump 2>/dev/null | head -n 1)"
 [ -n "${F}" ] && ok "fichier nommé d'après la version" || ko "fichier absent"
-[ "$(stat -f '%Lp' "${F}" 2>/dev/null || stat -c '%a' "${F}")" = "600" ] && ok "fichier en chmod 600" || ko "droits du fichier"
+# GNU stat (Linux, CI) d'abord : sous Linux, « stat -f » ne plante pas mais
+# décrit le système de fichiers, ce qui masquait le repli. BSD stat (macOS)
+# refuse -c et passe au repli.
+DROITS="$(stat -c '%a' "${F}" 2>/dev/null || stat -f '%Lp' "${F}")"
+[ "${DROITS}" = "600" ] && ok "fichier en chmod 600" || ko "droits du fichier (${DROITS})"
 case "${SORTIE}" in *"postgresql://"*) ko "l'URL apparaît dans la sortie" ;; *) ok "l'URL n'apparaît pas dans la sortie" ;; esac
 createdb "${R}" && pg_restore -d "${R}" "${F}" 2>/dev/null
 [ "$(psql -XAtq -d "${R}" -c 'SELECT count(*) FROM jeunes')" = "500" ] && ok "restauration complète (500 lignes)" || ko "restauration"
