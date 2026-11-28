@@ -95,7 +95,21 @@ bash scripts/miroir-vers-demo.sh --simulation   # ce qui serait reporté
 bash scripts/miroir-vers-demo.sh                # report ; puis relire et fusionner dans la démo
 ```
 
-## Mise en service
+## Mise en service et mises à jour
 
 Migration vers le serveur de la mairie et remise à zéro des données :
 `MIGRATION-SERVEUR-MAIRIE.md`, `scripts/remise-a-zero.sh`.
+
+La DSI installe chaque version à partir d'un zip (guide, section 10) :
+
+```bash
+bash scripts/preparer-livraison.sh   # livraisons/pole-jeunesse-<version>.zip + empreinte
+bash scripts/test-installer.sh       # installe ce zip de bout en bout, en local
+```
+
+- Les données ne sont jamais dans le zip ; une évolution de la base passe par
+  une migration `apps/admin/migrations/AAAA-MM-JJ-nom.sql` (ajouts seulement,
+  rejouable, jamais modifiée une fois livrée : voir son `LISEZ-MOI.md`).
+- Les étapes exécutées sur le serveur sont dans `scripts/serveur/` et
+  communes à `deploy.sh` et à `installer.sh` ; la construction est dans
+  `scripts/construire.sh`.

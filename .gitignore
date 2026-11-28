@@ -47,3 +47,6 @@ PIJ_Data_*.xlsx
 
 # Modèles de fiches réelles (données de mineurs) — jamais dans le dépôt
 _modeles-fiches/
+
+# Paquets de livraison remis à la DSI (scripts/preparer-livraison.sh)
+livraisons/

@@ -11,7 +11,7 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 if [ "$#" -eq 0 ]; then
-  set -- deploy.sh scripts/*.sh apps/admin/scripts/*.sh
+  set -- deploy.sh scripts/*.sh scripts/serveur/*.sh apps/admin/scripts/*.sh
 fi
 
 # perl plutôt que grep -P : même comportement sous macOS et Linux. Les lignes de
