@@ -12,6 +12,10 @@ Rubriques possibles dans chaque version : *Ajouté*, *Modifié*, *Corrigé*, *S�
 
 ## [À venir]
 
+## [2.17.0]
+
+Espace Réunions : ordre du jour, relevé de décisions et idées de l'équipe.
+
 ### Ajouté
 
 - **Réunions** (rubrique Équipe › Réunions, admin et animateurs). L'admin prépare l'ordre du jour (points, porteur, durée, détails), le diffuse à l'équipe (notification), puis rédige le relevé : présents, excusés, ce qui s'est dit point par point, décisions avec responsable, échéance et état de suivi (à faire, en cours, fait), et le diffuse à son tour. Onglet « Suivi des décisions » sur l'ensemble des réunions, échéances dépassées en rouge ; archives consultables avec recherche. Les animateurs consultent ordres du jour, relevés et décisions en cours, et proposent des points pour une prochaine réunion ; l'admin les ajoute à l'ordre du jour ou les écarte avec un mot de réponse, et l'animateur suit ce que devient sa proposition. Migration `2026-12-01-reunions.sql`. Les comptes dont le menu est restreint doivent recevoir la rubrique « Réunions » (page de l'animateur, droits).
