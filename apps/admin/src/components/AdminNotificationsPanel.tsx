@@ -49,6 +49,7 @@ export default function AdminNotificationsPanel({ adminId, gereDroits = false }:
         const adminNotifs = all.filter(n => {
           if (n.type === 'reset-request')     return true;
           if (n.type === 'message-animateur') return true;
+          if (n.type === 'idee-reunion')      return true;
           if (n.type === 'modif-sortie')      return n.destAnimateurId === adminId;
           // Rappel de clôture de l'année scolaire : au seul compte qui gère les droits.
           if (n.type === 'cloture-annee')     return gereDroits;
@@ -150,6 +151,7 @@ export default function AdminNotificationsPanel({ adminId, gereDroits = false }:
     'reset-request':     { icon: '🔑', border: 'border-l-amber-400',  bg: 'bg-amber-50',  iconBg: 'bg-amber-100',  iconColor: 'text-amber-700'  },
     'modif-sortie':      { icon: '✏️', border: 'border-l-blue-400',   bg: 'bg-blue-50',   iconBg: 'bg-blue-100',   iconColor: 'text-blue-700'   },
     'message-animateur': { icon: '💬', border: 'border-l-purple-400', bg: 'bg-purple-50', iconBg: 'bg-purple-100', iconColor: 'text-[#6B1A6E]'  },
+    'idee-reunion':      { icon: '💡', border: 'border-l-green-400',  bg: 'bg-green-50',  iconBg: 'bg-green-100',  iconColor: 'text-green-700'  },
     'cloture-annee':     { icon: '📦', border: 'border-l-amber-500',  bg: 'bg-amber-50',  iconBg: 'bg-amber-100',  iconColor: 'text-amber-800'  },
   } as Record<string, { icon: string; border: string; bg: string; iconBg: string; iconColor: string }>;
 
@@ -170,6 +172,7 @@ export default function AdminNotificationsPanel({ adminId, gereDroits = false }:
               { type: 'reset-request',     label: '🔑 Réinit.', color: 'text-amber-600' },
               { type: 'modif-sortie',      label: '✏️ Modif.',  color: 'text-blue-600' },
               { type: 'message-animateur', label: '💬 Message', color: 'text-purple-600' },
+              { type: 'idee-reunion',      label: '💡 Idée',    color: 'text-green-600' },
             ].map(({ type, label, color }) => {
               const count = notifs.filter(n => n.type === type).length;
               return count > 0 ? (
@@ -262,6 +265,14 @@ export default function AdminNotificationsPanel({ adminId, gereDroits = false }:
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg transition-colors"
                       >
                         📦 Préparer la clôture →
+                      </Link>
+                    )}
+                    {n.type === 'idee-reunion' && (
+                      <Link
+                        href="/admin/reunions?onglet=idees"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white text-xs font-bold rounded-lg transition-colors"
+                      >
+                        💡 Voir les idées de l'équipe →
                       </Link>
                     )}
                     {n.type === 'message-animateur' && (

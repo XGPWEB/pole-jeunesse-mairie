@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import PageHeader from '@/components/PageHeader';
-import { BadgeStatutDecision, BadgeStatutReunion } from '@/components/ReunionLecture';
+import { BadgeStatutReunion } from '@/components/ReunionLecture';
+import SuiviDecisions from '@/components/SuiviDecisions';
 import { getTenantId } from '@/lib/auth';
 import { todayLocal } from '@/lib/dates';
 import { getSession } from '@/lib/session';
@@ -34,7 +35,7 @@ export default async function ReunionsAnimateurPage() {
     listerReunions(tenant_id, { brouillons: false }),
     listerPropositions(tenant_id, { auteurId: session?.id ?? '' }),
     reunionsOuvertesAuxPropositions(tenant_id, today, { brouillons: false }),
-    listerDecisionsSuivies(tenant_id, { brouillons: false, seulementOuvertes: true }),
+    listerDecisionsSuivies(tenant_id, { brouillons: false }),
   ]);
   const prochaines = reunions.filter(r => r.date >= today && r.statut === 'partagee').sort((a, b) => a.date.localeCompare(b.date));
   const archives = reunions.filter(r => !prochaines.includes(r));
@@ -52,27 +53,6 @@ export default async function ReunionsAnimateurPage() {
             </div>
           </section>
 
-          {decisions.length > 0 && (
-            <section>
-              <h2 className="text-base font-bold text-gray-700 mb-3">Décisions en cours de suivi ({decisions.length})</h2>
-              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm divide-y divide-gray-50">
-                {decisions.map(d => (
-                  <div key={d.id} className="px-6 py-3 flex items-start gap-3 text-sm">
-                    <div className="flex-1 min-w-0">
-                      <p className="text-gray-800 whitespace-pre-line">{d.texte}</p>
-                      <p className="text-xs text-gray-400 mt-0.5">
-                        {d.responsable && `${d.responsable} · `}
-                        {d.echeance && `échéance ${new Date(`${d.echeance}T12:00:00`).toLocaleDateString('fr-FR')} · `}
-                        <Link href={`/animateur/reunions/${d.reunionId}`} className="text-[#4A90D9] hover:underline">réunion du {new Date(`${d.reunionDate}T12:00:00`).toLocaleDateString('fr-FR')}</Link>
-                      </p>
-                    </div>
-                    <BadgeStatutDecision statut={d.statut} />
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-
           <section>
             <h2 className="text-base font-bold text-gray-700 mb-3">Réunions passées ({archives.length})</h2>
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm divide-y divide-gray-50 overflow-hidden">
@@ -84,6 +64,13 @@ export default async function ReunionsAnimateurPage() {
 
         <PropositionsAnimateur reunionsOuvertes={ouvertes} propositions={propositions} />
       </div>
+
+      {decisions.length > 0 && (
+        <section className="px-8 pb-8">
+          <h2 className="text-base font-bold text-gray-700 mb-3">Suivi des décisions</h2>
+          <SuiviDecisions decisions={decisions} modifiable={false} lienReunion="/animateur/reunions" />
+        </section>
+      )}
     </div>
   );
 }

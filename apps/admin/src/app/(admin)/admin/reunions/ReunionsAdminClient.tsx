@@ -3,10 +3,10 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { todayLocal } from '@/lib/dates';
-import { BadgeStatutDecision, BadgeStatutReunion } from '@/components/ReunionLecture';
+import { BadgeStatutReunion } from '@/components/ReunionLecture';
+import SuiviDecisions from '@/components/SuiviDecisions';
 import {
-  LIBELLES_STATUT_DECISION, LIBELLES_STATUT_PROPOSITION, STATUTS_DECISION,
-  type DecisionSuivie, type Proposition, type Reunion, type StatutDecision,
+  LIBELLES_STATUT_PROPOSITION, type DecisionSuivie, type Proposition, type Reunion,
 } from '@/lib/reunions-regles';
 
 type Onglet = 'reunions' | 'idees' | 'suivi';
@@ -27,14 +27,12 @@ function LigneReunion({ r }: { r: Reunion }) {
   );
 }
 
-interface Props { reunions: Reunion[]; propositions: Proposition[]; decisions: DecisionSuivie[] }
+interface Props { ongletInitial?: Onglet; reunions: Reunion[]; propositions: Proposition[]; decisions: DecisionSuivie[] }
 
-export default function ReunionsAdminClient({ reunions, propositions: propsInit, decisions: decInit }: Props) {
+export default function ReunionsAdminClient({ ongletInitial = 'reunions', reunions, propositions: propsInit, decisions }: Props) {
   const router = useRouter();
-  const [onglet, setOnglet] = useState<Onglet>('reunions');
+  const [onglet, setOnglet] = useState<Onglet>(ongletInitial);
   const [propositions, setPropositions] = useState(propsInit);
-  const [decisions, setDecisions] = useState(decInit);
-  const [voirFaites, setVoirFaites] = useState(false);
   const [recherche, setRecherche] = useState('');
   const [cible, setCible] = useState<Record<string, string>>({});
   const [erreur, setErreur] = useState('');
@@ -47,7 +45,6 @@ export default function ReunionsAdminClient({ reunions, propositions: propsInit,
   const ouvertes = reunions.filter(r => r.statut !== 'cloturee');
   const enAttente = propositions.filter(p => p.statut === 'proposee');
   const traitees = propositions.filter(p => p.statut !== 'proposee');
-  const decisionsAffichees = decisions.filter(d => voirFaites || d.statut !== 'fait');
 
   async function traiter(p: Proposition, action: 'retenir' | 'ecarter') {
     setErreur('');
@@ -68,18 +65,10 @@ export default function ReunionsAdminClient({ reunions, propositions: propsInit,
     router.refresh();
   }
 
-  async function changerSuivi(d: DecisionSuivie, statut: StatutDecision) {
-    setErreur('');
-    const avant = decisions;
-    setDecisions(ds => ds.map(x => (x.id === d.id ? { ...x, statut } : x)));
-    const res = await fetch('/api/reunions/decisions', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: d.id, statut }) });
-    if (!res.ok) { setDecisions(avant); setErreur('Mise à jour impossible.'); }
-  }
-
   const ONGLETS: [Onglet, string][] = [
     ['reunions', 'Réunions'],
     ['idees', `Idées de l'équipe${enAttente.length ? ` (${enAttente.length})` : ''}`],
-    ['suivi', 'Suivi des décisions'],
+    ['suivi', `Suivi des décisions${decisions.filter(d => d.statut !== 'fait').length ? ` (${decisions.filter(d => d.statut !== 'fait').length})` : ''}`],
   ];
 
   return (
@@ -164,43 +153,7 @@ export default function ReunionsAdminClient({ reunions, propositions: propsInit,
         </>
       )}
 
-      {onglet === 'suivi' && (
-        <section>
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-base font-bold text-gray-700">Décisions {voirFaites ? '' : 'à suivre '}({decisionsAffichees.length})</h2>
-            <label className="text-sm text-gray-600 flex items-center gap-2">
-              <input type="checkbox" checked={voirFaites} onChange={e => setVoirFaites(e.target.checked)} /> Afficher aussi les décisions réalisées
-            </label>
-          </div>
-          <div className={`${carte} overflow-hidden`}>
-            <table className="w-full text-sm">
-              <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
-                <tr><th className="px-4 py-2">Décision</th><th className="px-4 py-2">Responsable</th><th className="px-4 py-2">Échéance</th><th className="px-4 py-2">Réunion</th><th className="px-4 py-2">Suivi</th></tr>
-              </thead>
-              <tbody className="divide-y divide-gray-50">
-                {decisionsAffichees.map(d => {
-                  const enRetard = d.statut !== 'fait' && d.echeance && d.echeance < today;
-                  return (
-                    <tr key={d.id}>
-                      <td className="px-4 py-3 text-gray-800 whitespace-pre-line">{d.texte}</td>
-                      <td className="px-4 py-3 text-gray-600">{d.responsable || '—'}</td>
-                      <td className={`px-4 py-3 ${enRetard ? 'text-[#E74C3C] font-semibold' : 'text-gray-600'}`}>{d.echeance ? new Date(`${d.echeance}T12:00:00`).toLocaleDateString('fr-FR') : '—'}{enRetard && ' (dépassée)'}</td>
-                      <td className="px-4 py-3"><Link href={`/admin/reunions/${d.reunionId}`} className="text-[#4A90D9] hover:underline">{dateCourte(d.reunionDate)}</Link></td>
-                      <td className="px-4 py-3">
-                        <select aria-label="État de suivi" value={d.statut} onChange={e => changerSuivi(d, e.target.value as StatutDecision)} className="rounded-lg border border-gray-200 px-2 py-1 text-sm">
-                          {STATUTS_DECISION.map(s => <option key={s} value={s}>{LIBELLES_STATUT_DECISION[s]}</option>)}
-                        </select>
-                      </td>
-                    </tr>
-                  );
-                })}
-                {decisionsAffichees.length === 0 && <tr><td colSpan={5} className="px-4 py-8 text-center text-gray-400">Aucune décision à suivre.</td></tr>}
-              </tbody>
-            </table>
-          </div>
-          <p className="text-xs text-gray-400 mt-2 flex items-center gap-2">Légende : {STATUTS_DECISION.map(s => <BadgeStatutDecision key={s} statut={s} />)}</p>
-        </section>
-      )}
+      {onglet === 'suivi' && <SuiviDecisions decisions={decisions} modifiable lienReunion="/admin/reunions" />}
     </div>
   );
 }
