@@ -19,8 +19,8 @@ describe('rubriques réglables', () => {
     const admin = [...FAMILLES_ADMIN.flatMap(f => f.entrees), ...ADMINISTRATION].map(e => e.id).filter(id => id !== 'dashboard');
     expect(rubriquesDuRole('admin')).toEqual(admin);
     expect(rubriquesDuRole('animateur')).toEqual(FAMILLES_ANIMATEUR.flatMap(f => f.entrees).map(e => e.id).filter(id => id !== 'dashboard'));
-    expect(rubriquesDuRole('admin')).toHaveLength(20);
-    expect(rubriquesDuRole('animateur')).toHaveLength(11);
+    expect(rubriquesDuRole('admin')).toHaveLength(21);
+    expect(rubriquesDuRole('animateur')).toHaveLength(12);
     expect(famillesReglables('admin').some(f => f.entrees.some(e => e.id === 'dashboard'))).toBe(false);
   });
 

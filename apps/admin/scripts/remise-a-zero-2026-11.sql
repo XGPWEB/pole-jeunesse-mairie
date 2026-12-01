@@ -55,6 +55,7 @@ SELECT t FROM unnest(ARRAY[
   'conges', 'demandes_recup',
   'reservations_vehicules',
   'pij_accueils', 'pij_dossiers', 'pij_rdv', 'pij_missions',
+  'reunions', 'reunion_points', 'reunion_decisions', 'reunion_propositions',
   'audit_log', 'login_attempts', 'password_reset_tokens',
   'monitoring_events', 'monitoring_alerts'
 ]) AS t

@@ -368,6 +368,12 @@ export default function DashboardAnimateurClient({
                           {new Date(n.envoyeAt).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
                           {!isRead && <span className="ml-2 text-[#6B1A6E]">· Cliquer pour marquer comme lu</span>}
                         </p>
+                        {n.type === 'reunion' && n.sortieUrl?.startsWith('/animateur/reunions/') && (
+                          <a href={n.sortieUrl} onClick={e => e.stopPropagation()}
+                            className="inline-flex items-center gap-1.5 mt-2 px-3 py-1.5 bg-[#1B3A6B] text-white text-xs font-bold rounded-lg hover:bg-[#15305a] transition-colors">
+                            Voir la réunion →
+                          </a>
+                        )}
                         {/* Actions pour les demandes de modification */}
                         {n.type === 'modif-sortie' && (
                           <div className="flex gap-2 mt-2 flex-wrap" onClick={e => e.stopPropagation()}>
