@@ -114,6 +114,13 @@ jobs:
         working-directory: .
         run: bash scripts/test-appliquer-migrations.sh
 
+      # Première installation sur base vide : fichier du compte préparé sur le
+      # Mac (hash seulement), puis schéma et premier compte administrateur
+      # créés par le script remis à la DSI ; refus de toute base non vide.
+      - name: Première installation — base neuve et premier compte administrateur
+        working-directory: .
+        run: bash scripts/test-initialiser-base-neuve.sh
+
       - name: Build de production
         run: npm run build
 
@@ -201,6 +208,8 @@ jobs:
           bash -n scripts/test-reprise-isolee.sh
           bash -n scripts/controle-couverture-sauvegardes.sh
           bash -n scripts/test-backup-db.sh
+          bash -n scripts/preparer-premier-admin.sh
+          bash -n scripts/test-initialiser-base-neuve.sh
           bash -n apps/admin/scripts/setup-test-db.sh
           bash -n apps/admin/scripts/e2e-server.sh
 
