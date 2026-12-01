@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { BadgeStatutReunion } from '@/components/ReunionLecture';
@@ -59,6 +59,13 @@ export default function ReunionEditeur({ initiale, propositions: propositionsIni
   const [message, setMessage] = useState<{ type: 'ok' | 'erreur'; texte: string } | null>(null);
   const [releveOuvert, setReleveOuvert] = useState(initiale ? initiale.statut !== 'brouillon' : false);
 
+  // Les confirmations s'effacent seules ; les erreurs restent jusqu'à fermeture.
+  useEffect(() => {
+    if (message?.type !== 'ok') return;
+    const t = setTimeout(() => setMessage(null), 5000);
+    return () => clearTimeout(t);
+  }, [message]);
+
   const statut = reunion?.statut ?? 'brouillon';
   const enAttente = propositions.filter(p => p.statut === 'proposee');
 
@@ -98,11 +105,20 @@ export default function ReunionEditeur({ initiale, propositions: propositionsIni
 
   /** Enregistre tout ; renvoie la réunion enregistrée, ou null en cas d'erreur. */
   async function enregistrer(): Promise<ReunionComplete | null> {
-    const index = new Map(points.map((p, i) => [p.cle, i]));
+    // Un point ajouté puis laissé entièrement vide est ignoré (sinon
+    // l'enregistrement est refusé pour un intitulé manquant).
+    const aDesDecisions = new Set(decisions.map(d => d.pointCle));
+    const pointsGardes = points.filter(p => p.id || aDesDecisions.has(p.cle)
+      || [p.titre, p.details, p.porteur, p.dureeMinutes, p.compteRendu].some(v => v.trim()));
+    if (!infos.date) {
+      setMessage({ type: 'erreur', texte: 'Indiquez la date de la réunion avant de l’enregistrer.' });
+      return null;
+    }
+    const index = new Map(pointsGardes.map((p, i) => [p.cle, i]));
     const corps = {
       id: reunion?.id ?? null,
       ...infos,
-      points: points.map(p => ({
+      points: pointsGardes.map(p => ({
         id: p.id, titre: p.titre, details: p.details, porteur: p.porteur,
         dureeMinutes: p.dureeMinutes || null, propositionId: p.propositionId, compteRendu: p.compteRendu,
       })),
@@ -122,7 +138,9 @@ export default function ReunionEditeur({ initiale, propositions: propositionsIni
     setPoints(r.points.map(versPointLocal));
     setDecisions(r.decisions.map(versDecisionLocale));
     setModifie(false);
-    if (!reunion) router.replace(`/admin/reunions/${r.id}`);
+    // Nouvelle réunion : l'adresse devient celle de la réunion, sans recharger
+    // la page (l'action en cours — ajout d'une idée, diffusion — se poursuit).
+    if (!reunion) window.history.replaceState(null, '', `/admin/reunions/${r.id}`);
     return r;
   }
 
@@ -149,6 +167,16 @@ export default function ReunionEditeur({ initiale, propositions: propositionsIni
     router.refresh();
   });
 
+  /** Ouvre la mise en page imprimable (PDF) ; enregistre d'abord si besoin. */
+  const imprimer = (doc: 'odj' | 'releve') => action(async () => {
+    // Fenêtre ouverte tout de suite (sinon bloquée par le navigateur après l'attente).
+    const fenetre = window.open('', '_blank');
+    const r = modifie || !reunion ? await enregistrer() : reunion;
+    if (!r) { fenetre?.close(); return; }
+    const adresse = `/animateur/reunions/${r.id}/print?doc=${doc}`;
+    if (fenetre) fenetre.location.href = adresse; else window.location.href = adresse;
+  });
+
   const supprimer = () => action(async () => {
     if (!reunion || !confirm(`Supprimer définitivement la réunion « ${reunion.titre} », son ordre du jour et son relevé ?`)) return;
     const res = await fetch(`/api/reunions?id=${encodeURIComponent(reunion.id)}`, { method: 'DELETE' });
@@ -158,9 +186,10 @@ export default function ReunionEditeur({ initiale, propositions: propositionsIni
   });
 
   const retenir = (p: Proposition) => action(async () => {
-    if (!reunion) return;
-    if (modifie && !(await enregistrer())) return;
-    const res = await fetch('/api/reunions/propositions', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: p.id, action: 'retenir', reunionId: reunion.id }) });
+    // Réunion pas encore enregistrée (ou modifiée) : on l'enregistre d'abord.
+    const r = modifie || !reunion ? await enregistrer() : reunion;
+    if (!r) return;
+    const res = await fetch('/api/reunions/propositions', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: p.id, action: 'retenir', reunionId: r.id }) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.success) { setMessage({ type: 'erreur', texte: data.error ?? 'Action impossible.' }); return; }
     setPropositions(data.propositions);
@@ -215,8 +244,10 @@ export default function ReunionEditeur({ initiale, propositions: propositionsIni
       </div>
 
       {message && (
-        <div role={message.type === 'erreur' ? 'alert' : 'status'} className={`rounded-lg px-4 py-3 text-sm ${message.type === 'erreur' ? 'bg-red-50 text-[#E74C3C]' : 'bg-green-50 text-[#27AE60]'}`}>
-          {message.texte}
+        // Affiché en bas d'écran : visible quel que soit l'endroit de la page où l'on a cliqué.
+        <div role={message.type === 'erreur' ? 'alert' : 'status'} className={`fixed bottom-6 right-6 z-50 max-w-md flex items-start gap-3 rounded-xl px-4 py-3 text-sm font-medium shadow-lg border ${message.type === 'erreur' ? 'bg-red-50 text-[#E74C3C] border-red-200' : 'bg-green-50 text-[#1e8449] border-green-200'}`}>
+          <span className="flex-1">{message.texte}</span>
+          <button type="button" onClick={() => setMessage(null)} aria-label="Fermer le message" className="opacity-60 hover:opacity-100">✕</button>
         </div>
       )}
 
@@ -336,6 +367,14 @@ export default function ReunionEditeur({ initiale, propositions: propositionsIni
                 Rouvrir la réunion
               </button>
             )}
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button type="button" disabled={occupe} onClick={() => imprimer('odj')} className={`${bouton} border border-gray-200 text-gray-700 hover:bg-gray-50 text-xs`}>
+                🖨 Ordre du jour
+              </button>
+              <button type="button" disabled={occupe || (!releveOuvert && statut === 'brouillon')} onClick={() => imprimer('releve')} className={`${bouton} border border-gray-200 text-gray-700 hover:bg-gray-50 text-xs`}>
+                🖨 Relevé
+              </button>
+            </div>
             {reunion && (
               <button type="button" disabled={occupe} onClick={supprimer} className={`${bouton} w-full text-[#E74C3C] hover:bg-red-50`}>
                 Supprimer la réunion
@@ -350,7 +389,7 @@ export default function ReunionEditeur({ initiale, propositions: propositionsIni
             <section className={carte}>
               <h2 className="text-base font-bold text-gray-800 mb-1">Idées de l&apos;équipe</h2>
               <p className="text-xs text-gray-500 mb-3">Points proposés par les animateurs, en attente.</p>
-              {!reunion && <p className="text-xs text-gray-400">Enregistrez la réunion pour y ajouter ces idées.</p>}
+              {!reunion && enAttente.length > 0 && <p className="text-xs text-gray-400 mb-2">Ajouter une idée enregistre d&apos;abord la réunion (la date est nécessaire).</p>}
               {enAttente.length === 0 && <p className="text-sm text-gray-400">Aucune proposition en attente.</p>}
               <ul className="space-y-3">
                 {enAttente.map(p => (
@@ -363,7 +402,7 @@ export default function ReunionEditeur({ initiale, propositions: propositionsIni
                       {p.reunionId && p.reunionId !== reunion?.id && p.reunionDate && ` · pour la réunion du ${new Date(`${p.reunionDate}T12:00:00`).toLocaleDateString('fr-FR')}`}
                     </p>
                     <div className="flex gap-3 mt-2">
-                      <button type="button" disabled={occupe || !reunion} onClick={() => retenir(p)} className="text-xs font-semibold text-[#27AE60] hover:underline disabled:opacity-40">Ajouter à l&apos;ordre du jour</button>
+                      <button type="button" disabled={occupe} onClick={() => retenir(p)} className="text-xs font-semibold text-[#27AE60] hover:underline disabled:opacity-40">Ajouter à l&apos;ordre du jour</button>
                       <button type="button" disabled={occupe} onClick={() => ecarter(p)} className="text-xs font-semibold text-gray-500 hover:underline disabled:opacity-40">Ne pas retenir</button>
                     </div>
                   </li>

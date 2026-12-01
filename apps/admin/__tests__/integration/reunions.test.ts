@@ -188,3 +188,37 @@ describe('réunions : isolement entre structures', () => {
     expect((await appel(reunions.DELETE, `/api/reunions?id=${r.id}`, autre, 'DELETE')).status).toBe(404);
   });
 });
+
+describe('réunions : notification des idées et suivi des décisions', () => {
+  it("une idée d'animateur prévient l'administration, sans être montrée aux animateurs", async () => {
+    await appel(propositions.POST, '/api/reunions/propositions', anim, 'POST', { titre: 'Règle de prise de congés', details: 'Pendant les vacances' });
+    const { rows } = await pool.query(`SELECT type, cible, titre, message, sortie_url FROM notifications`);
+    expect(rows).toEqual([{
+      type: 'idee-reunion', cible: 'admin', titre: '💡 Idée pour une réunion — Règle de prise de congés',
+      message: 'Utilisateur Test : « Pendant les vacances »', sortie_url: '/admin/reunions?onglet=idees',
+    }]);
+    // Une idée proposée par l'admin lui-même ne le notifie pas.
+    await appel(propositions.POST, '/api/reunions/propositions', admin, 'POST', { titre: 'Point admin' });
+    expect((await pool.query(`SELECT count(*)::int AS n FROM notifications`)).rows[0].n).toBe(1);
+  });
+
+  it('modifie une décision champ par champ, sans toucher aux autres', async () => {
+    const r = await creerReunion();
+    const enr = await appel(reunions.POST, '/api/reunions', admin, 'POST', {
+      id: r.id, titre: r.titre, date: r.date, points: [{ id: r.points[0].id, titre: r.points[0].titre }],
+      decisions: [{ texte: 'Envoyer le planning', responsable: 'Sam', echeance: dans(10), statut: 'a_faire' }],
+    });
+    const dec = enr.data.reunion.decisions[0];
+    const lire = async () => (await pool.query(`SELECT statut, responsable, echeance::text AS echeance FROM reunion_decisions WHERE id = $1`, [dec.id])).rows[0];
+
+    expect((await appel(decisions.PATCH, '/api/reunions/decisions', admin, 'PATCH', { id: dec.id, responsable: 'Béatrice' })).status).toBe(200);
+    expect(await lire()).toEqual({ statut: 'a_faire', responsable: 'Béatrice', echeance: dans(10) });
+    expect((await appel(decisions.PATCH, '/api/reunions/decisions', admin, 'PATCH', { id: dec.id, echeance: null, statut: 'en_cours' })).status).toBe(200);
+    expect(await lire()).toEqual({ statut: 'en_cours', responsable: 'Béatrice', echeance: null });
+
+    expect((await appel(decisions.PATCH, '/api/reunions/decisions', admin, 'PATCH', { id: dec.id, echeance: '31/12/2026' })).status).toBe(400);
+    expect((await appel(decisions.PATCH, '/api/reunions/decisions', admin, 'PATCH', { id: dec.id })).status).toBe(400);
+    expect((await appel(decisions.PATCH, '/api/reunions/decisions', anim, 'PATCH', { id: dec.id, responsable: 'X' })).status).toBe(403);
+    expect(await lire()).toEqual({ statut: 'en_cours', responsable: 'Béatrice', echeance: null });
+  });
+});

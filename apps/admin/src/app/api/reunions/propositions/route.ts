@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'crypto';
 import { requireAuth } from '@/lib/auth';
-import pool, { query, queryOne } from '@/lib/db';
+import pool, { queryOne } from '@/lib/db';
 import { todayLocal } from '@/lib/dates';
 import { listerPropositions, validerProposition } from '@/lib/reunions';
 
@@ -50,10 +50,32 @@ export async function POST(req: NextRequest) {
       'SELECT prenom, nom FROM animateurs WHERE id = $1 AND tenant_id = $2', [session.id, tenant_id]);
     const auteurNom = `${auteur?.prenom ?? ''} ${auteur?.nom ?? ''}`.trim() || session.username;
     const id = `prop-${randomUUID()}`;
-    await query(`
-      INSERT INTO reunion_propositions (id, tenant_id, auteur_id, auteur_nom, titre, details, reunion_id)
-      VALUES ($1, $2, $3, $4, $5, $6, $7)
-    `, [id, tenant_id, session.id, auteurNom, titre, details, reunionId]);
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(`
+        INSERT INTO reunion_propositions (id, tenant_id, auteur_id, auteur_nom, titre, details, reunion_id)
+        VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `, [id, tenant_id, session.id, auteurNom, titre, details, reunionId]);
+      // L'administration est prévenue de chaque idée venue de l'équipe
+      // (cible 'admin' : jamais montrée aux animateurs).
+      if (session.role !== 'admin') {
+        await client.query(`
+          INSERT INTO notifications
+            (id, type, titre, message, cible, urgent, envoye_par, sortie_url,
+             expediteur_id, expediteur_nom, expediteur_username, expediteur_espace, tenant_id)
+          VALUES ($1, 'idee-reunion', $2, $3, 'admin', FALSE, $4, '/admin/reunions?onglet=idees', $5, $6, $4, $7, $8)
+        `, [`notif-${randomUUID()}`, `💡 Idée pour une réunion — ${titre}`,
+            details ? `${auteurNom} : « ${details.length > 300 ? `${details.slice(0, 300)}…` : details} »` : `${auteurNom} propose ce point pour l'ordre du jour.`,
+            session.username, session.id, auteurNom, session.espaceAssigne ?? '', tenant_id]);
+      }
+      await client.query('COMMIT');
+    } catch (e) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw e;
+    } finally {
+      client.release();
+    }
     const propositions = await listerPropositions(tenant_id, session.role === 'admin' ? {} : { auteurId: session.id });
     return NextResponse.json({ success: true, id, propositions });
   } catch (err) {

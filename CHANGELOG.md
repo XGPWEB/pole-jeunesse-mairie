@@ -12,6 +12,16 @@ Rubriques possibles dans chaque version : *Ajouté*, *Modifié*, *Corrigé*, *S�
 
 ## [À venir]
 
+### Ajouté
+
+- **Réunions — impression** : ordre du jour et relevé de décisions mis en page comme les fiches projet et sortie, à imprimer ou enregistrer en PDF (admin et animateurs). L'ordre du jour garde un cadre de notes sous chaque point et pour les questions diverses ; le relevé reprend présents, excusés, ce qui s'est dit, les décisions par point et un récapitulatif.
+- **Réunions — notification des idées** : chaque idée proposée par un animateur arrive dans les messages du tableau de bord admin, avec un lien vers les idées en attente.
+- **Réunions — suivi des décisions façon Notion** : vue Tableau (colonnes À faire, En cours, Fait, cartes à glisser d'une colonne à l'autre) et vue Liste (groupée par état, responsable ou réunion, triable, responsable et échéance modifiables directement dans le tableau) ; filtres par responsable, réunion et échéance (en retard, dans les 7 jours, sans échéance), barre d'avancement. Les animateurs ont la même vue, en lecture seule.
+
+### Corrigé
+
+- Réunions : « Ajouter à l'ordre du jour » ne faisait rien tant que la réunion n'était pas enregistrée. La réunion est désormais enregistrée d'abord, un point laissé entièrement vide est ignoré, et les messages s'affichent en bas de l'écran, visibles où que l'on ait cliqué.
+
 ## [2.17.0]
 
 Espace Réunions : ordre du jour, relevé de décisions et idées de l'équipe.

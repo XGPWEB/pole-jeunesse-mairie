@@ -6,7 +6,8 @@ import ReunionsAdminClient from './ReunionsAdminClient';
 
 export const dynamic = 'force-dynamic';
 
-export default async function AdminReunionsPage() {
+export default async function AdminReunionsPage({ searchParams }: { searchParams: Promise<{ onglet?: string }> }) {
+  const { onglet } = await searchParams;
   const tenant_id = await getTenantId();
   const [reunions, propositions, decisions] = await Promise.all([
     listerReunions(tenant_id, { brouillons: true }),
@@ -27,7 +28,7 @@ export default async function AdminReunionsPage() {
           </Link>
         }
       />
-      <ReunionsAdminClient reunions={reunions} propositions={propositions} decisions={decisions} />
+      <ReunionsAdminClient ongletInitial={onglet === 'idees' || onglet === 'suivi' ? onglet : 'reunions'} reunions={reunions} propositions={propositions} decisions={decisions} />
     </div>
   );
 }
