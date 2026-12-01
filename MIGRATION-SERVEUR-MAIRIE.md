@@ -157,6 +157,29 @@ sont propres à chaque serveur et ne passent ni par GitHub ni par le miroir.
 
 ## 4. Copier la base actuelle (la veille ou le jour J)
 
+> **Autre voie, sans accès au serveur : partir d'une base vide.** Si personne
+> ne peut copier la base (sections 4 et 5), la DSI crée une base PostgreSQL
+> vide et l'initialise avec le script du zip, avant la première installation :
+>
+> 1. Sur le Mac : `bash scripts/preparer-premier-admin.sh`. Il demande
+>    identifiant, prénom, nom, e-mail et mot de passe, et écrit
+>    `livraisons/premier-admin-<identifiant>.txt`. Le mot de passe est haché
+>    sur le Mac : le fichier n'en contient que l'empreinte bcrypt, la DSI ne le
+>    connaît jamais.
+> 2. Joindre ce fichier au ticket, avec le zip de la version.
+> 3. Sur le serveur, dans le dossier du zip :
+>    `sudo bash serveur/initialiser-base-neuve.sh premier-admin-<identifiant>.txt --simulation`,
+>    puis sans `--simulation`, puis `sudo bash installer.sh` comme d'habitude.
+>    Le script crée le schéma, la structure Nogent-sur-Marne, les quatre espaces
+>    et le compte (administrateur, gère les droits) ; il refuse toute base qui
+>    contient déjà une table.
+> 4. Se connecter avec cet identifiant et ce mot de passe, puis régler
+>    Apparence, Paramètres, RGPD et les textes des espaces, qui partent des
+>    valeurs par défaut (rien n'est repris de la démo).
+>
+> Dans ce cas, sauter les sections 4 et 5. Tests :
+> `bash scripts/test-initialiser-base-neuve.sh` (aussi lancé par la CI).
+
 On copie la base complète, puis on la remet à zéro **sur le serveur de la
 mairie** : l'hébergement actuel n'est pas modifié, c'est le retour arrière.
 

@@ -42,6 +42,17 @@ INSTALLATION (en root, sur le serveur)
 
   Contrôle : https://<adresse du site>/api/health doit annoncer "version":"__VERSION__".
 
+PREMIÈRE INSTALLATION SUR UNE BASE VIDE (une seule fois)
+  Si la base PostgreSQL vient d'être créée et ne contient aucune table, la
+  préparer AVANT installer.sh, avec le fichier premier-admin-<identifiant>.txt
+  transmis par le développeur (il décrit le premier compte administrateur et
+  ne contient pas le mot de passe, seulement son empreinte bcrypt) :
+    sudo bash serveur/initialiser-base-neuve.sh premier-admin-<identifiant>.txt --simulation
+    sudo bash serveur/initialiser-base-neuve.sh premier-admin-<identifiant>.txt
+  puis l'installation ci-dessus, et supprimer le fichier du compte.
+  Le script refuse toute base qui contient déjà des tables : il ne modifie et
+  ne supprime jamais de données. Pour une base existante, il ne sert pas.
+
 SI QUELQUE CHOSE NE VA PAS
   - « La version en service n'a pas été modifiée » : rien n'a changé, le site
     fonctionne comme avant. Transmettre le journal au développeur.

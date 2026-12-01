@@ -69,6 +69,11 @@ echo "── Assemblage du paquet ──"
 cp scripts/livraison/installer.sh "${P}/installer.sh"
 for f in check-deploy-secrets.sh check-deploy-schema.sh deploy-release.sh; do cp "scripts/${f}" "${P}/serveur/"; done
 cp scripts/serveur/*.sh "${P}/serveur/"
+# Schéma de référence pour une première installation sur base vide
+# (serveur/initialiser-base-neuve.sh) : init-db.sql et les migrations 2026-10
+# qu'il inclut par \ir, résolues par rapport à son dossier.
+mkdir -p "${P}/serveur/schema"
+cp apps/admin/scripts/init-db.sql apps/admin/scripts/migration-*-2026-10.sql "${P}/serveur/schema/"
 if ls apps/admin/migrations/*.sql >/dev/null 2>&1; then cp apps/admin/migrations/*.sql "${P}/migrations/"; fi
 cp apps/admin/migrations/LISEZ-MOI.md "${P}/migrations/"
 printf 'version=%s\ncommit=%s\nnode=%s\ndate=%s\n' "${VERSION}" "${COMMIT}" "${NODE_MAJEUR}" "$(date '+%Y-%m-%d %H:%M')" > "${P}/VERSION"

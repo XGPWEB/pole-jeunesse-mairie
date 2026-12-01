@@ -18,6 +18,8 @@ Rubriques possibles dans chaque version : *Ajouté*, *Modifié*, *Corrigé*, *S�
 - **Réunions — notification des idées** : chaque idée proposée par un animateur arrive dans les messages du tableau de bord admin, avec un lien vers les idées en attente.
 - **Réunions — suivi des décisions façon Notion** : vue Tableau (colonnes À faire, En cours, Fait, cartes à glisser d'une colonne à l'autre) et vue Liste (groupée par état, responsable ou réunion, triable, responsable et échéance modifiables directement dans le tableau) ; filtres par responsable, réunion et échéance (en retard, dans les 7 jours, sans échéance), barre d'avancement. Les animateurs ont la même vue, en lecture seule.
 
+- **Première installation sur une base vide** : `scripts/preparer-premier-admin.sh` (sur le Mac) prépare le fichier du premier compte administrateur, qui ne contient que l'empreinte bcrypt du mot de passe ; `serveur/initialiser-base-neuve.sh` (dans le zip, lancé une seule fois par la DSI avant `installer.sh`) crée le schéma, la structure, les quatre espaces et ce compte. Le script refuse toute base qui contient déjà une table. Le zip contient désormais le schéma de référence (`serveur/schema/`).
+
 ### Corrigé
 
 - Réunions : « Ajouter à l'ordre du jour » ne faisait rien tant que la réunion n'était pas enregistrée. La réunion est désormais enregistrée d'abord, un point laissé entièrement vide est ignoré, et les messages s'affichent en bas de l'écran, visibles où que l'on ait cliqué.
