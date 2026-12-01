@@ -29,6 +29,7 @@ const TRACES: Record<string, ReactNode> = {
   'annees-scolaires': <><rect x="3" y="4" width="18" height="5" rx="1" /><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9" /><path d="M10 13h4" /></>,
   conges: <><path d="M12 3a9 9 0 0 1 9 9H3a9 9 0 0 1 9-9Z" /><path d="M12 12v7a2 2 0 0 0 4 0" /></>,
   vehicules: <><path d="M3 16V9a2 2 0 0 1 2-2h9l5 4v5" /><path d="M9 16h6" /><circle cx="7" cy="16.5" r="2" /><circle cx="17" cy="16.5" r="2" /></>,
+  reunions: <><path d="M4 5h16v10H8l-4 4Z" /><path d="M8 9h8M8 12h5" /></>,
   statistiques: <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,
   frequentation: <><path d="M3 3v18h18" /><path d="m7 15 4-5 3 3 5-7" /></>,
   actualites: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 8h6M7 12h10M7 16h10" /></>,

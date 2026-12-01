@@ -35,6 +35,7 @@ export const FAMILLES_ADMIN: FamilleMenu[] = [
     { id: 'animateurs', href: '/admin/animateurs', label: 'Animateurs' },
     { id: 'conges', href: '/admin/conges', label: 'Congés et récup' },
     { id: 'vehicules', href: '/admin/vehicules', label: 'Véhicule' },
+    { id: 'reunions', href: '/admin/reunions', label: 'Réunions' },
   ] },
   { titre: 'Bilans', entrees: [
     { id: 'statistiques', href: '/admin/statistiques', label: 'Statistiques' },
@@ -70,6 +71,7 @@ export const FAMILLES_ANIMATEUR: FamilleMenu[] = [
   { titre: 'Équipe', entrees: [
     { id: 'conges', href: '/animateur/conges', label: 'Congés et récup' },
     { id: 'vehicules', href: '/animateur/vehicules', label: 'Véhicule' },
+    { id: 'reunions', href: '/animateur/reunions', label: 'Réunions' },
   ] },
   { titre: 'Bilans', entrees: [
     { id: 'statistiques', href: '/animateur/statistiques', label: 'Statistiques' },
@@ -203,6 +205,7 @@ const ROUTES_API: { prefixe: string; exige: string[]; lecture?: string[] | null 
   { prefixe: '/api/conges', exige: ['conges'], lecture: null },
   { prefixe: '/api/recuperation', exige: ['conges'], lecture: null },
   { prefixe: '/api/vehicules', exige: ['vehicules'] },
+  { prefixe: '/api/reunions', exige: ['reunions'] },
   { prefixe: '/api/stats', exige: ['statistiques'] },
   { prefixe: '/api/caf', exige: ['statistiques'] },
   { prefixe: '/api/export', exige: ['statistiques'] },
