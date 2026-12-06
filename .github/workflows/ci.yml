@@ -235,6 +235,11 @@ jobs:
       - name: Changement de version de Node et retour arrière (banc d'essai local)
         run: bash scripts/test-mettre-a-jour-node.sh
 
+      # Analyse de la veille de sécurité du serveur (Node.js, PostgreSQL),
+      # rejouée avec des réponses simulées des sources officielles.
+      - name: Veille de sécurité du serveur (banc d'essai sans réseau)
+        run: node --test scripts/test-veille-securite.mjs
+
       - name: Installer les dépendances
         run: npm ci
 
