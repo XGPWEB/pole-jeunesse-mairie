@@ -1,0 +1,10 @@
+{
+  "_commentaire": [
+    "Versions connues du serveur en service, lues par scripts/veille-securite.mjs.",
+    "A corriger apres chaque intervention sur le serveur (DSI ou procedure Node).",
+    "null = inconnue : la veille le signale pour qu'on la demande a la DSI.",
+    "node : version exacte (PROCEDURE-NODE.md). postgresql : '16.13' ou '16' ou null."
+  ],
+  "node": "24.22.0",
+  "postgresql": null
+}

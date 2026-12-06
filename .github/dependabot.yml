@@ -15,8 +15,10 @@ updates:
       - dependency-name: "react-dom"
         update-types: ["version-update:semver-major"]
       # Les types de Node suivent la version de Node réellement utilisée
-      # (20 en production et en CI) : avec ceux d'une version plus récente, le
-      # compilateur accepterait des API absentes à l'exécution.
+      # (branche de .nvmrc, 24 en production et en CI ; @types/node reste
+      # en retard tant que personne ne l'aligne à la main) : avec ceux d'une
+      # version plus récente, le compilateur accepterait des API absentes à
+      # l'exécution.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
       # Changement majeur d'outillage : à traiter comme un chantier, pas comme
@@ -29,7 +31,11 @@ updates:
       - dependency-name: "tailwindcss"
         update-types: ["version-update:semver-major"]
     # Ces règles n'empêchent pas les mises à jour de SÉCURITÉ, que Dependabot
-    # propose indépendamment des versions ignorées ici.
+    # propose indépendamment des versions ignorées ici, À CONDITION que les
+    # « Dependabot alerts » et « Dependabot security updates » soient actives
+    # dans les réglages du dépôt (Settings > Advanced Security). Elles étaient
+    # désactivées jusqu'au 2026-12-06. Veille hebdomadaire complémentaire :
+    # .github/workflows/veille-securite.yml.
   - package-ecosystem: github-actions
     directory: "/"
     schedule:

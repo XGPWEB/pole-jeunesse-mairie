@@ -1,0 +1,128 @@
+name: Veille de sécurité
+
+# Veille hebdomadaire, même quand personne ne touche au code :
+#   - dépendances npm livrées sur le serveur (npm audit) ;
+#   - Node.js et PostgreSQL du serveur (scripts/veille-securite.mjs), comparés
+#     aux sources officielles et aux versions de scripts/veille-versions-serveur.json.
+# Quand une action est à mener, une issue est ouverte (ou mise à jour s'il en
+# existe déjà une) : GitHub prévient par e-mail, et son texte sert de base au
+# ticket GLPI. Quand tout redevient normal, l'issue est fermée.
+# Les alertes Dependabot (réglages du dépôt) complètent ce contrôle en temps réel.
+#
+# Rien ici ne touche le serveur : seules des sources publiques sont lues.
+on:
+  schedule:
+    - cron: '0 6 * * 1' # chaque lundi, 6 h UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: veille-securite
+  cancel-in-progress: false
+
+jobs:
+  npm:
+    name: Dépendances npm livrées (npm audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TITRE: 'Veille sécurité : faille dans les dépendances npm'
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      # Le lockfile suffit à npm audit : pas besoin d'installer les paquets.
+      # Seuil « moderate » : plus strict que la CI (critique seulement), le
+      # but est d'être prévenu tôt.
+      - name: npm audit des dépendances de production
+        id: audit
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          npm audit --omit=dev --workspace=apps/admin --audit-level=moderate | tee audit.txt
+
+      - name: Ouvrir, mettre à jour ou fermer l'issue
+        run: |
+          numero=$(gh issue list --state open --json number,title \
+            --jq ".[] | select(.title == \"${TITRE}\") | .number" | head -1)
+          if [ "${{ steps.audit.outcome }}" = "failure" ]; then
+            {
+              echo "La veille du $(date -u +%F) a trouvé une faille dans une dépendance livrée sur le serveur."
+              echo
+              echo "Corriger par une PR (souvent déjà ouverte par Dependabot), puis livrer une nouvelle version à la DSI."
+              echo
+              echo '```'
+              cat audit.txt
+              echo '```'
+            } > corps.md
+            if [ -n "${numero}" ]; then
+              # Un commentaire (qui déclenche un e-mail) seulement si le
+              # constat a changé ; sinon l'issue reste telle quelle.
+              # (espaces et lignes vides ignorés : GitHub peut les retoucher)
+              gh issue view "${numero}" --json body --jq .body | tail -n +2 | tr -d ' \t\r' | sed '/^$/d' > ancien.md
+              tail -n +2 corps.md | tr -d ' \t\r' | sed '/^$/d' > nouveau.md
+              if ! cmp -s nouveau.md ancien.md; then
+                gh issue edit "${numero}" --body-file corps.md
+                gh issue comment "${numero}" --body "Nouveau constat le $(date -u +%F) : voir la description mise à jour."
+              fi
+            else
+              gh issue create --title "${TITRE}" --body-file corps.md --label dependencies
+            fi
+            exit 1
+          elif [ -n "${numero}" ]; then
+            gh issue close "${numero}" --comment "Plus aucune faille signalée par npm audit le $(date -u +%F)."
+          fi
+
+  serveur:
+    name: Node.js et PostgreSQL du serveur
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TITRE: 'Veille sécurité : mise à jour du serveur (Node.js, PostgreSQL)'
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      # Code 0 : rien à faire ; 1 : action à mener ; 2 : source injoignable
+      # (l'exécution échoue alors, sans toucher à l'issue).
+      - name: Comparer aux versions officielles
+        id: veille
+        run: |
+          set +e
+          node scripts/veille-securite.mjs --sortie rapport.md
+          code=$?
+          echo "code=${code}" >> "$GITHUB_OUTPUT"
+          [ "${code}" -le 1 ]
+
+      - name: Ouvrir, mettre à jour ou fermer l'issue
+        run: |
+          numero=$(gh issue list --state open --json number,title \
+            --jq ".[] | select(.title == \"${TITRE}\") | .number" | head -1)
+          if [ "${{ steps.veille.outputs.code }}" = "1" ]; then
+            if [ -n "${numero}" ]; then
+              # La première ligne porte la date : on compare le reste, et on ne
+              # commente (e-mail) que si le constat a changé.
+              # (espaces et lignes vides ignorés : GitHub peut les retoucher)
+              gh issue view "${numero}" --json body --jq .body | tail -n +2 | tr -d ' \t\r' | sed '/^$/d' > ancien.md
+              tail -n +2 rapport.md | tr -d ' \t\r' | sed '/^$/d' > nouveau.md
+              if ! cmp -s nouveau.md ancien.md; then
+                gh issue edit "${numero}" --body-file rapport.md
+                gh issue comment "${numero}" --body "Nouveau constat le $(date -u +%F) : voir la description mise à jour."
+              fi
+            else
+              gh issue create --title "${TITRE}" --body-file rapport.md
+            fi
+          elif [ -n "${numero}" ]; then
+            gh issue close "${numero}" --comment "$(cat rapport.md)"
+          fi
