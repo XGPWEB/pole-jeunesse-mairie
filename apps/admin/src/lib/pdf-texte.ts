@@ -32,6 +32,7 @@ export async function extraireTextePdf(octets: Buffer): Promise<ElementTexte[]> 
     }
     return elements;
   } finally {
-    await pdf.destroy();
+    // Libère le document et sa mémoire (PDF.js n'a plus de destroy() sur le document).
+    await pdf.loadingTask.destroy();
   }
 }
