@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # ═══════════════════════════════════════════════════════════════════════════
-#  Changement de la branche majeure de Node.js sur le VPS — HORS livraison
+#  Mise à jour de Node.js sur le VPS (branche ou correctif) — HORS livraison
 # ═══════════════════════════════════════════════════════════════════════════
 #
 #  Exécuté SUR le serveur, en root, par l'opérateur (jamais par deploy.sh) :
 #    ssh -i "$SSH_KEY" root@<VPS> "bash -s -- 24" < scripts/mettre-a-jour-node.sh
-#  Procédure complète : PROCEDURE-NODE.md.
+#  Argument : une branche (24 : sa version la plus récente, sans effet si le
+#  serveur y est déjà) ou une version exacte (24.24.0 : correctif de sécurité
+#  dans la même branche). Procédure complète : PROCEDURE-NODE.md.
 #
 #  Pourquoi un script à part : changer de runtime PENDANT une livraison ferait
 #  tourner son retour arrière (version précédente) sur une combinaison jamais
@@ -35,7 +37,7 @@
 #  Compatible Bash 3.2.
 set -uo pipefail
 
-CIBLE="${1:-}"
+DEMANDE="${1:-}"
 APT_SOURCES="${PJ_APT_SOURCES:-/etc/apt/sources.list.d}"
 APT_GET="${PJ_APT_GET:-apt-get}"
 APT_CACHE="${PJ_APT_CACHE:-apt-cache}"
@@ -53,14 +55,24 @@ export DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1
 
 echec() { echo "❌ $*" >&2; exit 1; }
 
-case "${CIBLE}" in
-  ''|*[!0-9]*) echec "Usage : bash mettre-a-jour-node.sh <branche majeure, ex. 24>" ;;
-esac
+# CIBLE : branche majeure visée ; EXACTE : version précise demandée, ou vide.
+if [[ "${DEMANDE}" =~ ^[0-9]+$ ]]; then
+  CIBLE="${DEMANDE}"; EXACTE=""
+elif [[ "${DEMANDE}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  CIBLE="${DEMANDE%%.*}"; EXACTE="${DEMANDE}"
+else
+  echec "Usage : bash mettre-a-jour-node.sh <branche, ex. 24, ou version exacte, ex. 24.24.0>"
+fi
 [ "$(id -u)" = "0" ] || [ -n "${PJ_SANS_ROOT:-}" ] || echec "À exécuter en root sur le serveur."
 command -v python3 >/dev/null 2>&1 || echec "python3 introuvable."
 command -v curl >/dev/null 2>&1 || echec "curl introuvable."
 
-majeure() { "${NODE}" --version 2>/dev/null | sed -n 's/^v\([0-9][0-9]*\)\..*/\1/p'; }
+version_node() { "${NODE}" --version 2>/dev/null | sed -n 's/^v\([0-9][0-9.]*\)$/\1/p'; }
+majeure() { version_node | cut -d. -f1; }
+# Une version correspond à une attente « 24 » (branche) ou « 24.24.0 » (exacte).
+correspond() {  # <version> <attente>
+  case "${1#v}" in "$2"|"$2".*) return 0 ;; *) return 1 ;; esac
+}
 
 # Lit /api/health : « <état> <version> <commit> », ou « injoignable ».
 sante() {
@@ -91,12 +103,12 @@ except Exception:
 
 # Attend que tout soit cohérent : node, processus PM2 et /api/health identique
 # à l'état de départ. Retourne 0 si c'est le cas avant DELAI_SANTE secondes.
-attendre_coherence() {  # <majeure attendue>
+attendre_coherence() {  # <branche ou version exacte attendue>
   local attendue="$1" fin=$(( $(date +%s) + DELAI_SANTE )) etat proc
   while :; do
     etat="$(sante)"
     proc="$(node_du_processus)"
-    if [ "$(majeure)" = "${attendue}" ] && [ "${proc%%.*}" = "${attendue}" ] && [ "${etat}" = "${SANTE_AVANT}" ]; then
+    if correspond "$(version_node)" "${attendue}" && correspond "${proc}" "${attendue}" && [ "${etat}" = "${SANTE_AVANT}" ]; then
       return 0
     fi
     [ "$(date +%s)" -ge "${fin}" ] && break
@@ -108,11 +120,18 @@ attendre_coherence() {  # <majeure attendue>
 
 # ── 1. État de départ ────────────────────────────────────────────────────────
 MAJ_AVANT="$(majeure)"
+VERSION_AVANT="$(version_node)"
 [ -n "${MAJ_AVANT}" ] || echec "node introuvable : ce script change de branche, il n'installe pas un serveur neuf."
 PAQUET_AVANT="$("${DPKG_QUERY}" -W -f='${Version}' nodejs 2>/dev/null || true)"
-echo "Node actuel : $("${NODE}" --version) (paquet ${PAQUET_AVANT:-inconnu}) ; cible : branche ${CIBLE}"
-if [ "${MAJ_AVANT}" = "${CIBLE}" ]; then
-  echo "✅ Déjà sur Node ${CIBLE} : rien à faire."
+echo "Node actuel : $("${NODE}" --version) (paquet ${PAQUET_AVANT:-inconnu}) ; cible : ${EXACTE:-branche ${CIBLE}}"
+if [ -z "${EXACTE}" ] && [ "${MAJ_AVANT}" = "${CIBLE}" ]; then
+  echo "✅ Déjà sur la branche ${CIBLE} : rien à faire. Pour un correctif dans cette branche, donner la version exacte (ex. ${CIBLE}.x.y)."
+  exit 0
+fi
+# Version exacte : l'application doit elle aussi tourner dessus, sinon on
+# continue (apt n'a rien à installer, mais PM2 doit être relancé).
+if [ -n "${EXACTE}" ] && [ "${VERSION_AVANT}" = "${EXACTE}" ] && correspond "$(node_du_processus)" "${EXACTE}"; then
+  echo "✅ Déjà sur Node ${EXACTE} : rien à faire."
   exit 0
 fi
 
@@ -162,13 +181,17 @@ retour_arriere() {
   "${APT_GET}" update -q >/dev/null 2>&1 || true
   local version="${PAQUET_AVANT}"
   versions_du_depot | grep -qx "${version}" || version="$(versions_du_depot | grep "^${MAJ_AVANT}\." | head -n 1)"
-  if [ -z "${version}" ] || ! installer "${version}" >&2 || [ "$(majeure)" != "${MAJ_AVANT}" ]; then
+  # Paquet de départ réinstallé : on attend sa version exacte. S'il a disparu du
+  # dépôt, la plus récente de la même branche en tient lieu.
+  local attendue="${MAJ_AVANT}"
+  [ "${version}" != "${PAQUET_AVANT}" ] || attendue="${VERSION_AVANT}"
+  if [ -z "${version}" ] || ! installer "${version}" >&2 || ! correspond "$(version_node)" "${attendue}"; then
     echec "INTERVENTION REQUISE : réinstallation de Node ${MAJ_AVANT} en échec (paquet de départ : ${PAQUET_AVANT:-inconnu} ; node annonce $("${NODE}" --version 2>/dev/null || echo rien))."
   fi
   "${PM2}" update >/dev/null 2>&1 || true
-  if attendre_coherence "${MAJ_AVANT}"; then
+  if attendre_coherence "${attendue}"; then
     "${PM2}" save >/dev/null 2>&1 || true
-    echec "Passage à Node ${CIBLE} annulé : retour à $("${NODE}" --version) effectué, application saine (${SANTE_AVANT})."
+    echec "Passage à Node ${EXACTE:-${CIBLE}} annulé : retour à $("${NODE}" --version) effectué, application saine (${SANTE_AVANT})."
   fi
   echec "INTERVENTION REQUISE : retour à Node ${MAJ_AVANT} effectué mais l'application ne répond pas comme avant (pm2 status, pm2 logs)."
 }
@@ -176,21 +199,32 @@ retour_arriere() {
 # ── 3-4. Changement de branche ───────────────────────────────────────────────
 sed -i.pj-tmp "s/node_${MAJ_AVANT}\\.x/node_${CIBLE}.x/g" "${SOURCE}" && rm -f "${SOURCE}.pj-tmp"
 "${APT_GET}" update -q >/dev/null 2>&1 || { echo "❌ apt-get update en échec." >&2; retour_arriere; }
-VERSION_CIBLE="$(versions_du_depot | grep "^${CIBLE}\." | head -n 1)"
-[ -n "${VERSION_CIBLE}" ] || { echo "❌ Le dépôt node_${CIBLE}.x ne propose aucune version ${CIBLE}." >&2; retour_arriere; }
+if [ -n "${EXACTE}" ]; then
+  VERSION_CIBLE="$(versions_du_depot | awk -v v="${EXACTE}-" 'index($0, v) == 1' | head -n 1)"
+  # Même branche : le dépôt n'a pas changé, inutile de relancer l'application.
+  if [ -z "${VERSION_CIBLE}" ] && [ "${MAJ_AVANT}" = "${CIBLE}" ]; then
+    echec "Le dépôt ne propose pas Node ${EXACTE} : rien n'a été installé ni relancé."
+  fi
+else
+  VERSION_CIBLE="$(versions_du_depot | grep "^${CIBLE}\." | head -n 1)"
+fi
+[ -n "${VERSION_CIBLE}" ] || { echo "❌ Le dépôt node_${CIBLE}.x ne propose pas Node ${EXACTE:-${CIBLE}}." >&2; retour_arriere; }
 echo "Installation de nodejs ${VERSION_CIBLE}..."
 installer "${VERSION_CIBLE}" || { echo "❌ apt n'a pas installé nodejs ${VERSION_CIBLE}." >&2; retour_arriere; }
-[ "$(majeure)" = "${CIBLE}" ] || { echo "❌ node annonce $("${NODE}" --version 2>/dev/null) après installation." >&2; retour_arriere; }
+correspond "$(version_node)" "${EXACTE:-${CIBLE}}" || { echo "❌ node annonce $("${NODE}" --version 2>/dev/null) après installation." >&2; retour_arriere; }
 
 echo "Relance de PM2 et de l'application sous $("${NODE}" --version)..."
 "${PM2}" update >/dev/null 2>&1 || echo "⚠️  pm2 update a renvoyé une erreur : vérification de l'état réel." >&2
 
+RETOUR_MANUEL="${MAJ_AVANT}"
+[ "${MAJ_AVANT}" != "${CIBLE}" ] || RETOUR_MANUEL="${VERSION_AVANT}"
+
 # ── 5. Vérification ──────────────────────────────────────────────────────────
-if attendre_coherence "${CIBLE}"; then
+if attendre_coherence "${EXACTE:-${CIBLE}}"; then
   "${PM2}" save >/dev/null 2>&1 || true
   echo "✅ Node $("${NODE}" --version) en service ; application inchangée et saine (${SANTE_AVANT})."
-  echo "   Retour arrière manuel si besoin : bash -s -- ${MAJ_AVANT} < scripts/mettre-a-jour-node.sh"
+  echo "   Retour arrière manuel si besoin : bash -s -- ${RETOUR_MANUEL} < scripts/mettre-a-jour-node.sh"
   exit 0
 fi
-echo "❌ L'application ne répond pas comme avant sous Node ${CIBLE}." >&2
+echo "❌ L'application ne répond pas comme avant sous Node ${EXACTE:-${CIBLE}}." >&2
 retour_arriere

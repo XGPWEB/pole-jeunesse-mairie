@@ -23,6 +23,22 @@ Le banc d'essai reproduit désormais ces règles d'apt : rejoué sur la premièr
 
 Si le serveur héberge d'autres applications avec leur propre démon PM2 et leur propre Node, ni le script ni `pm2 update` ne les touchent : ils agissent seulement sur `/usr/bin/node` et `/root/.pm2`.
 
+## Installer un correctif dans la même branche (par exemple 24.22.0 → 24.24.0)
+
+C'est le cas des mises à jour de sécurité signalées par la veille du lundi. Prévoir un moment calme : le site est indisponible quelques secondes.
+
+1. Regarder l'état du serveur et conserver la sortie (étape 1 de la section suivante), puis vérifier que la version voulue est proposée : `apt-cache madison nodejs`.
+2. Donner au script la **version exacte** ; avec la seule branche (`24`), il répond qu'il n'y a rien à faire.
+
+   ```sh
+   ssh -i "$SSH_KEY" root@<SERVEUR> "bash -s -- 24.24.0" < scripts/mettre-a-jour-node.sh
+   ```
+
+   Les contrôles et le retour arrière automatique sont ceux d'un changement de branche ; en cas d'échec, la version exacte de départ est réinstallée. Si le dépôt ne propose pas la version demandée, rien n'est installé ni relancé.
+3. Vérifier à la main (étape 3 de la section suivante), puis noter la version dans `scripts/veille-versions-serveur.json`. `.nvmrc` ne change pas.
+
+Pour revenir en arrière plus tard : la même commande avec l'ancienne version exacte.
+
 ## Changer de branche (par exemple, une future Node 26)
 
 À faire un jour calme, hors période d'inscriptions, avec 20 minutes devant soi. Les commandes se lancent depuis le Mac, dans le clone à jour du dépôt (`~/pj-correctifs-2.10`).

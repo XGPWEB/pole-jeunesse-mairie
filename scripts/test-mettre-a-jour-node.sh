@@ -34,11 +34,13 @@ arreter() { [ -f "${T}/etat/pid" ] && kill "$(cat "${T}/etat/pid")" 2>/dev/null;
 trap 'arreter; rm -rf "${T}"' EXIT
 mkdir -p "${T}/bin"
 
-# ── Fausse application : /api/health ; mode « casse » = 500 sous la branche 24 ─
+# ── Fausse application : /api/health ; mode « casse » = 500 sous la branche 24,
+#    « casse-<version> » = 500 sous cette seule version ──────────────────────
 cat > "${T}/app.js" << 'JS'
 const http = require('http');
 const majeure = process.env.NODE_SIMULE.replace(/^v/, '').split('.')[0];
-const casse = process.env.MODE_APP === 'casse' && majeure === '24';
+const casse = (process.env.MODE_APP === 'casse' && majeure === '24')
+  || process.env.MODE_APP === `casse-${process.env.NODE_SIMULE.replace(/^v/, '')}`;
 http.createServer((req, res) => {
   if (casse) { res.writeHead(500); return res.end('{"status":"error"}'); }
   res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -69,7 +71,7 @@ branche="$(sed -n 's/.*deb\.nodesource\.com\/node_\([0-9]*\)\.x.*/\1/p' "${SOURC
 case "${branche}" in
   20) versions="20.20.2-1nodesource1 20.20.1-1nodesource1" ;;
   22) versions="22.21.0-1nodesource1" ;;
-  24) versions="24.22.0-1nodesource1 24.11.1-1nodesource1" ;;
+  24) versions="${VERSIONS_24:-24.22.0-1nodesource1 24.11.1-1nodesource1}" ;;
 esac
 [ "${1:-}" = "madison" ] || exit 1
 for v in ${versions}; do echo "    nodejs | ${v} | https://deb.nodesource.com/node_${branche}.x nodistro/main amd64 Packages"; done
@@ -86,6 +88,7 @@ case "${demande}" in
 esac
 apt-cache madison nodejs | grep -q "| ${version} |" || { echo "E: Version '${version}' for 'nodejs' was not found" >&2; exit 100; }
 case "${version}" in 24.*) [ "${MODE_APT:-}" = "echec" ] && exit 100 ;; esac
+[ "${MODE_APT:-}" = "echec-${version%%-*}" ] && exit 100
 plus_ancienne="$(printf '%s\n%s\n' "${version}" "$(cat "${ETAT}/paquet")" | sort -t. -k1,1n -k2,2n -k3,3n | head -n 1)"
 if [ "${plus_ancienne}" = "${version}" ] && [ "${version}" != "$(cat "${ETAT}/paquet")" ]; then
   case " $* " in *" --allow-downgrades "*) ;; *) echo "E: downgrade refusé" >&2; exit 100 ;; esac
@@ -215,6 +218,62 @@ verifier "redescente effective (version la plus récente de 20)" 'grep -qx "20.2
 echo "10. Argument invalide"
 preparer; lancer "24.x"
 verifier "code non nul" '[ "${CODE}" -ne 0 ]'
+for a in "24.24" "v24.24.0" "24.24.0;ls" "24..0"; do
+  lancer "${a}"; verifier "« ${a} » refusé, aucun appel apt" '[ "${CODE}" -ne 0 ] && ! grep -q apt-get "${ETAT}/journal"'
+done
+
+# ── Correctif dans la même branche (24.22.0 → 24.24.0), version exacte ───────
+export VERSIONS_24="24.24.0-1nodesource1 24.23.0-1nodesource1 24.22.0-1nodesource1"
+preparer_24() {  # serveur déjà en 24.22.0
+  export MODE_APP=normal MODE_APT=
+  preparer
+  echo v24.22.0 > "${ETAT}/node"; echo 24.22.0-1nodesource1 > "${ETAT}/paquet"
+  sed -i.bak 's/node_20/node_24/' "${SOURCES}/nodesource.list"; rm -f "${SOURCES}/nodesource.list.bak"
+  PATH="${T}/bin:${PATH}" pm2 update >/dev/null
+  : > "${ETAT}/journal"
+}
+saine() { curl -s "http://127.0.0.1:${PORT}/api/health" | grep -q '"ok"'; }
+
+echo "11. Correctif 24.22.0 → 24.24.0 réussi"
+preparer_24; lancer 24.24.0
+verifier "code 0" '[ "${CODE}" -eq 0 ]'
+verifier "paquet exact installé" 'grep -qx "24.24.0-1nodesource1" "${ETAT}/paquet"'
+verifier "processus PM2 sous 24.24.0" 'grep -qx "v24.24.0" "${ETAT}/node-processus"'
+verifier "dépôt toujours node_24.x" 'grep -q "node_24.x" "${SOURCES}/nodesource.list"'
+verifier "needrestart neutralisé" '! grep -q "needrestart actif" "${ETAT}/journal"'
+verifier "application saine" 'saine'
+verifier "retour manuel indiqué vers la version de départ" 'grep -q -- "-- 24.22.0 <" "${T}/sortie"'
+
+echo "12. Déjà en 24.24.0 : rien à faire"
+: > "${ETAT}/journal"; lancer 24.24.0
+verifier "code 0, aucun appel apt ni pm2" '[ "${CODE}" -eq 0 ] && [ ! -s "${ETAT}/journal" ]'
+
+echo "13. Paquet déjà en 24.24.0 mais application restée sous 24.22.0 : relancée"
+preparer_24; echo v24.24.0 > "${ETAT}/node"; echo 24.24.0-1nodesource1 > "${ETAT}/paquet"; lancer 24.24.0
+verifier "code 0" '[ "${CODE}" -eq 0 ]'
+verifier "processus PM2 sous 24.24.0" 'grep -qx "v24.24.0" "${ETAT}/node-processus"'
+
+echo "14. L'application ne répond plus sous 24.24.0 : retour automatique à 24.22.0"
+preparer_24; export MODE_APP=casse-24.24.0; PATH="${T}/bin:${PATH}" pm2 update >/dev/null; lancer 24.24.0
+verifier "code non nul" '[ "${CODE}" -ne 0 ]'
+verifier "paquet de départ exact restauré" 'grep -qx "24.22.0-1nodesource1" "${ETAT}/paquet"'
+verifier "processus PM2 revenu en 24.22.0" 'grep -qx "v24.22.0" "${ETAT}/node-processus"'
+verifier "application saine après retour" 'saine'
+verifier "message de retour effectué" 'grep -q "retour à v24.22.0 effectué" "${T}/sortie"'
+
+echo "15. apt refuse 24.24.0 : reste en 24.22.0"
+preparer_24; export MODE_APT=echec-24.24.0; lancer 24.24.0
+verifier "code non nul" '[ "${CODE}" -ne 0 ]'
+verifier "toujours en 24.22.0, application saine" 'grep -qx "24.22.0-1nodesource1" "${ETAT}/paquet" && saine'
+
+echo "16. Version absente du dépôt : ni installation ni relance"
+preparer_24; lancer 24.99.0
+verifier "code non nul" '[ "${CODE}" -ne 0 ]'
+verifier "aucune installation, aucune relance" '! grep -qE "install|pm2" "${ETAT}/journal"'
+
+echo "17. Retour volontaire 24.24.0 → 24.22.0"
+preparer_24; lancer 24.24.0; lancer 24.22.0
+verifier "code 0, paquet 24.22.0" '[ "${CODE}" -eq 0 ] && grep -qx "24.22.0-1nodesource1" "${ETAT}/paquet"'
 
 echo ""
 echo "mettre-a-jour-node : ${REUSSIS} réussis, ${ECHOUES} échoués"
