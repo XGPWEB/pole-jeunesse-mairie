@@ -12,6 +12,10 @@ Rubriques possibles dans chaque version : *Ajouté*, *Modifié*, *Corrigé*, *S�
 
 ## [À venir]
 
+## [2.18.1]
+
+Mises à jour de sécurité des dépendances ; aucune migration de la base.
+
 ### Sécurité
 
 - **Veille de sécurité hebdomadaire** (`.github/workflows/veille-securite.yml`, chaque lundi) : `npm audit` des dépendances livrées (seuil « moderate ») et comparaison de Node.js et PostgreSQL du serveur aux sources officielles (`scripts/veille-securite.mjs`, versions connues dans `scripts/veille-versions-serveur.json`). Une action à mener ouvre une issue GitHub, mise à jour quand le constat change et fermée quand tout redevient normal. Banc d'essai sans réseau lancé par la CI.
