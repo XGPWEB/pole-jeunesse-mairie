@@ -12,6 +12,10 @@ Rubriques possibles dans chaque version : *Ajouté*, *Modifié*, *Corrigé*, *S�
 
 ## [À venir]
 
+### Modifié
+
+- **Mise à jour de Node sur le serveur** : `scripts/mettre-a-jour-node.sh` accepte une version exacte (`24.24.0`) pour installer un correctif de sécurité dans la même branche ; il répondait jusque-là « déjà sur Node 24 ». Mêmes contrôles et même retour arrière automatique, vers la version exacte de départ. Procédure ajoutée à `PROCEDURE-NODE.md`.
+
 ## [2.18.1]
 
 Mises à jour de sécurité des dépendances ; aucune migration de la base.
